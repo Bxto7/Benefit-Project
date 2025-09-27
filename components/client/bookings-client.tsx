@@ -199,7 +199,7 @@ export function BookingsClient() {
                       <Clock className="h-4 w-4" />
                       {booking.startTime} - {booking.endTime}
                     </div>
-                    {booking.cost > 0 && <span className="font-medium">${booking.cost}</span>}
+                    {booking.cost > 0 && <span className="font-medium">S/. {booking.cost}</span>}
                   </div>
                   {booking.trainer && <p className="text-sm text-muted-foreground">Entrenador: {booking.trainer}</p>}
                   {booking.class && <p className="text-sm text-muted-foreground">Clase: {booking.class}</p>}
@@ -234,7 +234,7 @@ export function BookingsClient() {
                     <div>
                       <h4 className="font-medium">{facility.name}</h4>
                       <p className="text-sm text-muted-foreground">
-                        {facility.hourlyRate > 0 ? `$${facility.hourlyRate}/hora` : "Incluido en membresía"}
+                        {facility.hourlyRate > 0 ? `S/. ${facility.hourlyRate}/hora` : "Incluido en membresía"}
                       </p>
                     </div>
                     <Badge variant={facility.available ? "default" : "secondary"}>

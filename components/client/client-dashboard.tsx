@@ -30,7 +30,7 @@ export function ClientDashboard() {
 
   // Mock user data
   const user = {
-    firstName: "Jane",
+    firstName: "Alex Cueva Ricse",
     lastName: "Client",
     email: "client@benefit.com",
     membershipPlan: "Premium",
