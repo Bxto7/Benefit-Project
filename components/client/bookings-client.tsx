@@ -103,7 +103,7 @@ export function BookingsClient() {
             <MapPin className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">${totalCost.toFixed(2)}</div>
+            <div className="text-2xl font-bold">S/. {totalCost.toFixed(2)}</div>
             <p className="text-xs text-muted-foreground">Este mes</p>
           </CardContent>
         </Card>
