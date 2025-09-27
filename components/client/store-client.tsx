@@ -48,7 +48,7 @@ export function StoreClient() {
       rating: 4.4,
       reviews: 67,
       description: "Camiseta cómoda para entrenamientos",
-      image: "/gym-t-shirt.jpg",
+      image: "/cristo.png",
     },
     {
       id: 4,
