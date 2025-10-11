@@ -18,8 +18,9 @@
     "paths": {
       "@/*": ["./*"]
     },
-    "types": ["jest", "node"]   // <-- IMPORTANTE para que aparezcan describe/it/expect
-  },
+    // "types" es la última propiedad en este objeto, por lo tanto, no lleva coma al final.
+    "types": ["jest", "node"]   
+  }, // <-- La COMA se añadió aquí.
   "include": ["next-env.d.ts", "**/*.ts", "**/*.tsx", ".next/types/**/*.ts"],
   "exclude": ["node_modules"]
 }

@@ -33,108 +33,93 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { Plus, Search, Edit, Trash2, Package, AlertTriangle } from "lucide-react";
 
 // ✨ FUNCIÓN PARA FORMATEAR MONEDA
 const formatCurrency = (value: number) => {
+  if (typeof value !== 'number') return "S/ 0.00";
   return new Intl.NumberFormat("es-PE", {
     style: "currency",
     currency: "PEN",
   }).format(value);
 };
 
-// Definimos un tipo para el producto para mayor claridad
+// Se definen los tipos para los datos
 type Product = {
   id: number;
   name: string;
-  category_id: number;
-  category_name?: string; // Lo obtenemos del JOIN en la API
+  description: string;
   price: number;
   stock_quantity: number;
   min_stock_level: number;
   status: 'active' | 'inactive' | 'out_of_stock';
-  description: string;
+  category_id: number;
+  category_name?: string;
 };
 
-// Componente para el formulario de creación/edición
-const ProductForm = ({ onSave, onCancel, categories }: { onSave: (product: any) => void, onCancel: () => void, categories: any[] }) => {
+type Category = {
+  id: number;
+  name: string;
+};
+
+// Formulario reutilizable para Crear y Editar
+const ProductForm = ({ onSave, onCancel, initialData, categories }: { onSave: (product: any) => void; onCancel: () => void; initialData?: Product | null; categories: Category[] }) => {
+  
   const [formData, setFormData] = useState({
-    name: "",
-    category_id: "",
-    price: "",
-    stock_quantity: "",
-    min_stock_level: "5",
-    description: "",
+    id: initialData?.id,
+    name: initialData?.name || "",
+    description: initialData?.description || "",
+    price: initialData?.price || "",
+    stock_quantity: initialData?.stock_quantity || "",
+    min_stock_level: initialData?.min_stock_level || "5",
+    category_id: initialData?.category_id ? String(initialData.category_id) : "",
+    status: initialData?.status || 'active',
   });
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-    const { id, value } = e.target;
-    setFormData(prev => ({ ...prev, [id]: value }));
+    setFormData(prev => ({ ...prev, [e.target.id]: e.target.value }));
   };
 
-  const handleSelectChange = (value: string) => {
-    setFormData(prev => ({ ...prev, category_id: value }));
+  const handleSelectChange = (field: 'category_id' | 'status', value: string) => {
+    setFormData(prev => ({ ...prev, [field]: value }));
   };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    // Convertimos los campos numéricos antes de enviar
     onSave({
       ...formData,
-      price: parseFloat(formData.price),
-      stock_quantity: parseInt(formData.stock_quantity, 10),
-      min_stock_level: parseInt(formData.min_stock_level, 10),
-      category_id: parseInt(formData.category_id, 10),
+      price: parseFloat(String(formData.price)),
+      stock_quantity: parseInt(String(formData.stock_quantity), 10),
+      min_stock_level: parseInt(String(formData.min_stock_level), 10),
+      category_id: parseInt(String(formData.category_id), 10),
     });
   };
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
+    <form onSubmit={handleSubmit} className="space-y-4 pt-4">
       <div>
         <Label htmlFor="name">Nombre del Producto</Label>
         <Input id="name" value={formData.name} onChange={handleChange} required />
       </div>
       <div>
         <Label htmlFor="category_id">Categoría</Label>
-        <Select value={formData.category_id} onValueChange={handleSelectChange} required>
-          <SelectTrigger>
-            <SelectValue placeholder="Seleccionar categoría" />
-          </SelectTrigger>
-          <SelectContent>
-            {categories.map((category) => (
-              <SelectItem key={category.id} value={String(category.id)}>
-                {category.name}
-              </SelectItem>
-            ))}
-          </SelectContent>
+        <Select value={formData.category_id} onValueChange={(value) => handleSelectChange('category_id', value)}>
+            <SelectTrigger><SelectValue placeholder="Seleccionar categoría" /></SelectTrigger>
+            <SelectContent>
+                {categories.map(cat => <SelectItem key={cat.id} value={String(cat.id)}>{cat.name}</SelectItem>)}
+            </SelectContent>
         </Select>
       </div>
       <div className="grid grid-cols-2 gap-4">
-        <div>
-          <Label htmlFor="price">Precio (S/)</Label>
-          <Input id="price" type="number" value={formData.price} onChange={handleChange} required />
-        </div>
-        <div>
-          <Label htmlFor="stock_quantity">Stock Inicial</Label>
-          <Input id="stock_quantity" type="number" value={formData.stock_quantity} onChange={handleChange} required />
-        </div>
+        <Input id="price" type="number" value={formData.price} onChange={handleChange} placeholder="Precio (S/)" required />
+        <Input id="stock_quantity" type="number" value={formData.stock_quantity} onChange={handleChange} placeholder="Stock Inicial" required />
       </div>
-      <div>
-        <Label htmlFor="min_stock_level">Stock Mínimo</Label>
-        <Input id="min_stock_level" type="number" value={formData.min_stock_level} onChange={handleChange} required />
-      </div>
-      <div>
-        <Label htmlFor="description">Descripción</Label>
-        <Textarea id="description" value={formData.description} onChange={handleChange} />
-      </div>
+      <Textarea id="description" value={formData.description} onChange={handleChange} placeholder="Descripción del producto" />
       <div className="flex justify-end gap-2">
-        <Button type="button" variant="outline" onClick={onCancel}>
-          Cancelar
-        </Button>
-        <Button type="submit">Agregar Producto</Button>
+        <Button type="button" variant="outline" onClick={onCancel}>Cancelar</Button>
+        <Button type="submit">{initialData ? 'Guardar Cambios' : 'Crear Producto'}</Button>
       </div>
     </form>
   );
@@ -143,89 +128,84 @@ const ProductForm = ({ onSave, onCancel, categories }: { onSave: (product: any) 
 
 export function StoreManagement() {
   const [products, setProducts] = useState<Product[]>([]);
-  const [categories, setCategories] = useState<{ id: number; name: string }[]>([]);
+  const [categories, setCategories] = useState<Category[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [searchTerm, setSearchTerm] = useState("");
-  const [filterCategory, setFilterCategory] = useState("all");
-  const [isAddProductOpen, setIsAddProductOpen] = useState(false);
+  const [isFormOpen, setIsFormOpen] = useState(false);
+  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
 
   // Cargar productos y categorías desde la API
   useEffect(() => {
-    fetchProducts();
-    fetchCategories();
+    const fetchAllData = async () => {
+        setIsLoading(true);
+        try {
+            // Usaremos datos simulados para las categorías, ya que no tenemos su API
+            const mockCategories: Category[] = [
+                { id: 1, name: 'Suplementos' },
+                { id: 2, name: 'Ropa Deportiva' },
+                { id: 3, name: 'Equipos' },
+                { id: 4, name: 'Accesorios' },
+            ];
+            setCategories(mockCategories);
+
+            const response = await fetch('/api/products');
+            if (!response.ok) {
+                console.error("La API de productos falló. Código de estado:", response.status);
+                setProducts([]); // Aseguramos que sea un array vacío si la API falla
+                return;
+            }
+            const data = await response.json();
+            setProducts(data);
+        } catch (error) {
+            console.error("Error de red al obtener productos:", error);
+            setProducts([]); // Aseguramos que sea un array vacío en caso de error de red
+        } finally {
+            setIsLoading(false);
+        }
+    };
+    fetchAllData();
   }, []);
 
-  const fetchProducts = async () => {
-    setIsLoading(true);
-    try {
-      const response = await fetch('/api/products');
-      const data = await response.json();
-      setProducts(data);
-    } catch (error) {
-      console.error("Error al obtener productos:", error);
-    } finally {
-      setIsLoading(false);
-    }
+  const handleOpenForm = (product: Product | null) => {
+    setSelectedProduct(product);
+    setIsFormOpen(true);
   };
   
-  // Asumimos que tienes un endpoint para categorías
-  const fetchCategories = async () => {
-    try {
-      // Si no tienes un API para categorías, puedes mockearlos aquí temporalmente
-      // const response = await fetch('/api/categories');
-      // const data = await response.json();
-      const mockCategories = [
-          {id: 1, name: 'Suplementos'}, 
-          {id: 2, name: 'Equipos'}, 
-          {id: 3, name: 'Ropa Deportiva'}, 
-          {id: 4, name: 'Accesorios'}
-      ];
-      setCategories(mockCategories);
-    } catch (error) {
-      console.error("Error al obtener categorías:", error);
-    }
+  const handleCloseForm = () => {
+    setIsFormOpen(false);
+    setSelectedProduct(null);
   };
-  
-  const handleCreateProduct = async (productData: any) => {
-     try {
-      const response = await fetch('/api/products', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(productData),
-      });
 
+  const handleSaveProduct = async (productData: any) => {
+    const isEditing = !!productData.id;
+    const url = isEditing ? `/api/products/${productData.id}` : '/api/products';
+    const method = isEditing ? 'PUT' : 'POST';
+
+    try {
+      const response = await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(productData) });
       if (response.ok) {
-        setIsAddProductOpen(false);
-        fetchProducts();
+        handleCloseForm();
+        // Recargamos la lista para ver los cambios
+        const productsRes = await fetch('/api/products');
+        const data = await productsRes.json();
+        setProducts(data);
       } else {
-        const errorData = await response.json();
-        alert(`Error al crear producto: ${errorData.message}`);
+        const error = await response.json();
+        alert(`Error: ${error.message}`);
       }
-    } catch (error) {
-      console.error("Error de red al crear producto:", error);
-    }
+    } catch (error) { console.error("Error de red:", error); }
   };
-  
+
   const handleDeleteProduct = async (productId: number) => {
-     if (!confirm("¿Estás seguro de que deseas eliminar este producto?")) return;
-     try {
+    if (!confirm("¿Seguro que quieres eliminar este producto?")) return;
+    try {
       const response = await fetch(`/api/products/${productId}`, { method: 'DELETE' });
       if (response.ok) {
         setProducts(prev => prev.filter(p => p.id !== productId));
       } else {
-         const errorData = await response.json();
-        alert(`Error al eliminar producto: ${errorData.message}`);
+        alert("Error al eliminar el producto.");
       }
-    } catch (error) {
-      console.error("Error de red al eliminar producto:", error);
-    }
+    } catch (error) { console.error("Error de red:", error); }
   };
-
-  const filteredProducts = products.filter((product) => {
-    const matchesSearch = product.name.toLowerCase().includes(searchTerm.toLowerCase());
-    const matchesCategory = filterCategory === "all" || String(product.category_id) === filterCategory;
-    return matchesSearch && matchesCategory;
-  });
 
   const getStockStatus = (product: Product) => {
     if (product.stock_quantity === 0) return { color: "bg-red-100 text-red-800", text: "Sin Stock" };
@@ -233,95 +213,72 @@ export function StoreManagement() {
     return { color: "bg-green-100 text-green-800", text: "En Stock" };
   };
 
-  const lowStockProducts = products.filter((p) => p.stock_quantity <= p.min_stock_level && p.stock_quantity > 0).length;
-  const outOfStockProducts = products.filter((p) => p.stock_quantity === 0).length;
-
   return (
     <div className="space-y-6">
-        <div>
-            <h2 className="text-3xl font-bold tracking-tight">Gestión de Tienda</h2>
-            <p className="text-muted-foreground">Administra el inventario y productos de la tienda</p>
-        </div>
-        
-        {/* ... (Las tarjetas de estadísticas no necesitan cambios) ... */}
+      <div>
+        <h2 className="text-3xl font-bold tracking-tight">Gestión de Tienda</h2>
+        <p className="text-muted-foreground">Administra el inventario y productos de la tienda</p>
+      </div>
 
-        <div className="flex flex-col sm:flex-row gap-4 justify-between">
-            <div className="flex gap-4">
-                <Input placeholder="Buscar productos..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} className="w-64" />
-                <Select value={filterCategory} onValueChange={setFilterCategory}>
-                    <SelectTrigger className="w-40">
-                        <SelectValue placeholder="Categoría" />
-                    </SelectTrigger>
-                    <SelectContent>
-                        <SelectItem value="all">Todas</SelectItem>
-                        {categories.map((category) => (
-                            <SelectItem key={category.id} value={String(category.id)}>
-                                {category.name}
-                            </SelectItem>
-                        ))}
-                    </SelectContent>
-                </Select>
-            </div>
-            <Dialog open={isAddProductOpen} onOpenChange={setIsAddProductOpen}>
-                <DialogTrigger asChild>
-                    <Button><Plus className="h-4 w-4 mr-2" />Nuevo Producto</Button>
-                </DialogTrigger>
-                <DialogContent>
-                    <DialogHeader>
-                        <DialogTitle>Agregar Nuevo Producto</DialogTitle>
-                        <DialogDescription>Completa la información del producto.</DialogDescription>
-                    </DialogHeader>
-                    <ProductForm onSave={handleCreateProduct} onCancel={() => setIsAddProductOpen(false)} categories={categories} />
-                </DialogContent>
-            </Dialog>
-        </div>
+      <div className="flex justify-end">
+        <Button onClick={() => handleOpenForm(null)}><Plus className="h-4 w-4 mr-2" />Nuevo Producto</Button>
+      </div>
 
-        <Card>
-            <CardHeader>
-                <CardTitle>Inventario de Productos</CardTitle>
-                <CardDescription>
-                  {isLoading ? "Cargando..." : `${filteredProducts.length} producto(s) encontrado(s)`}
-                </CardDescription>
-            </CardHeader>
-            <CardContent>
-                <Table>
-                    <TableHeader>
-                        <TableRow>
-                            <TableHead>Producto</TableHead>
-                            <TableHead>Categoría</TableHead>
-                            <TableHead>Precio</TableHead>
-                            <TableHead>Stock</TableHead>
-                            <TableHead>Estado</TableHead>
-                            <TableHead>Acciones</TableHead>
-                        </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                        {isLoading ? (
-                           <TableRow><TableCell colSpan={6} className="text-center">Cargando productos...</TableCell></TableRow>
-                        ) : (
-                            filteredProducts.map((product) => {
-                                const stockStatus = getStockStatus(product);
-                                return (
-                                <TableRow key={product.id}>
-                                    <TableCell className="font-medium">{product.name}</TableCell>
-                                    <TableCell>{product.category_name || categories.find(c => c.id === product.category_id)?.name}</TableCell>
-                                    <TableCell>{formatCurrency(product.price)}</TableCell>
-                                    <TableCell>{product.stock_quantity}</TableCell>
-                                    <TableCell><Badge className={stockStatus.color}>{stockStatus.text}</Badge></TableCell>
-                                    <TableCell>
-                                        <div className="flex gap-2">
-                                            <Button variant="ghost" size="sm"><Edit className="h-4 w-4" /></Button>
-                                            <Button variant="ghost" size="sm" onClick={() => handleDeleteProduct(product.id)}><Trash2 className="h-4 w-4" /></Button>
-                                        </div>
-                                    </TableCell>
-                                </TableRow>
-                                );
-                            })
-                        )}
-                    </TableBody>
-                </Table>
-            </CardContent>
-        </Card>
+      <Card>
+        <CardHeader>
+          <CardTitle>Inventario de Productos</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Producto</TableHead>
+                <TableHead>Categoría</TableHead>
+                <TableHead>Precio</TableHead>
+                <TableHead>Stock</TableHead>
+                <TableHead>Estado</TableHead>
+                <TableHead className="text-right">Acciones</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {isLoading ? (
+                <TableRow><TableCell colSpan={6} className="text-center h-24">Cargando productos...</TableCell></TableRow>
+              ) : products.length === 0 ? (
+                <TableRow><TableCell colSpan={6} className="text-center h-24">No hay productos en la base de datos. Agrega uno nuevo para empezar.</TableCell></TableRow>
+              ) : (
+                products.map((product) => {
+                  const stockStatus = getStockStatus(product);
+                  const category = categories.find(c => c.id === product.category_id);
+                  return (
+                    <TableRow key={product.id}>
+                      <TableCell className="font-medium">{product.name}</TableCell>
+                      <TableCell>{product.category_name || category?.name || 'Sin Categoría'}</TableCell>
+                      <TableCell>{formatCurrency(product.price)}</TableCell>
+                      <TableCell>{product.stock_quantity}</TableCell>
+                      <TableCell><Badge className={stockStatus.color}>{stockStatus.text}</Badge></TableCell>
+                      <TableCell className="text-right">
+                        <div className="flex gap-2 justify-end">
+                          <Button variant="ghost" size="icon" onClick={() => handleOpenForm(product)}><Edit className="h-4 w-4" /></Button>
+                          <Button variant="ghost" size="icon" onClick={() => handleDeleteProduct(product.id)}><Trash2 className="h-4 w-4" /></Button>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })
+              )}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
+
+      <Dialog open={isFormOpen} onOpenChange={setIsFormOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{selectedProduct ? 'Editar Producto' : 'Crear Producto'}</DialogTitle>
+          </DialogHeader>
+          <ProductForm onSave={handleSaveProduct} onCancel={handleCloseForm} initialData={selectedProduct} categories={categories} />
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
