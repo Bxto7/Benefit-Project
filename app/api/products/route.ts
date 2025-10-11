@@ -8,17 +8,22 @@ import { executeQuery } from "@/lib/mysql";
  */
 export async function GET() {
   try {
-    // Se une con la tabla de categorías para obtener el nombre de la categoría, lo cual es útil para el frontend.
+    // 👇 CAMBIO IMPORTANTE: Usamos LEFT JOIN en lugar de JOIN.
+    // LEFT JOIN asegura que se devuelvan TODOS los productos, incluso si su category_id es inválido o nulo.
+    // Si la categoría no existe, category_name será NULL.
     const products = await executeQuery(
-      `SELECT p.*, c.name as category_name 
+      `SELECT 
+         p.*, 
+         c.name as category_name 
        FROM store_products p 
-       JOIN store_categories c ON p.category_id = c.id`, 
+       LEFT JOIN store_categories c ON p.category_id = c.id`, 
       []
     );
     return NextResponse.json(products);
   } catch (error: any) {
     console.error("Error al obtener productos:", error);
-    return NextResponse.json({ message: "Error interno del servidor" }, { status: 500 });
+    // En caso de un error de base de datos, devolvemos un error claro.
+    return NextResponse.json({ message: `Error en la base de datos: ${error.message}` }, { status: 500 });
   }
 }
 
@@ -30,25 +35,18 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const { name, description, price, stock_quantity, category_id, min_stock_level } = body;
 
-    // --- VALIDACIONES (ALARMAS) ---
-
-    // 1. Validar campos obligatorios
     if (!name || !price || !stock_quantity || !category_id) {
       return NextResponse.json(
         { message: "Nombre, precio, stock y categoría son obligatorios." },
-        { status: 400 } // Bad Request
+        { status: 400 }
       );
     }
-
-    // 2. Validar que los campos numéricos sean positivos
     if (price <= 0 || stock_quantity < 0) {
       return NextResponse.json(
         { message: "El precio y el stock deben ser números positivos." },
         { status: 400 }
       );
     }
-
-    // Si las validaciones pasan, se procede a guardar.
 
     const result = await executeQuery(
       `INSERT INTO store_products (name, description, price, stock_quantity, category_id, min_stock_level, status) 

@@ -1,5 +1,7 @@
+
 import { LoginForm } from "@/components/auth/login-form"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card"
+import Link from "next/link"
 
 export default function LoginPage() {
   return (
@@ -18,6 +20,10 @@ export default function LoginPage() {
           <CardContent>
             <LoginForm />
           </CardContent>
+          {/* 👇 AÑADE ESTA SECCIÓN 👇 */}
+          <CardFooter className="text-center text-sm text-muted-foreground justify-center">
+             <p>¿No tienes una cuenta? <Link href="/auth/register" className="text-primary hover:underline">Regístrate aquí</Link></p>
+          </CardFooter>
         </Card>
       </div>
     </div>
