@@ -1,3 +1,5 @@
+// File: components/admin/payment-management.tsx
+
 "use client";
 
 import { useState, useEffect } from "react";
@@ -32,7 +34,8 @@ const formatCurrency = (value: number) => {
 type Income = {
   id: number;
   userName: string;
-  type: 'Membresía' | 'Tienda';
+  // 🚨 Añadido 'Reserva' al tipo
+  type: 'Membresía' | 'Tienda' | 'Reserva';
   concept: string;
   amount: number;
   date: string;
@@ -78,14 +81,31 @@ export function PaymentManagement() {
   const storeIncome = filteredIncomes
     .filter(i => i.type === 'Tienda')
     .reduce((sum, i) => sum + i.amount, 0);
+
+  // 🚨 Nuevo cálculo: Ingresos por Reservas
+  const bookingIncome = filteredIncomes
+    .filter(i => i.type === 'Reserva')
+    .reduce((sum, i) => sum + i.amount, 0);
   
-  const totalIncome = membershipIncome + storeIncome;
+  // El total ahora incluye las reservas
+  const totalIncome = membershipIncome + storeIncome + bookingIncome;
+
+  // Función auxiliar para el Badge
+  const getBadgeVariant = (type: Income['type']) => {
+      switch (type) {
+          case 'Membresía': return 'default';
+          case 'Tienda': return 'secondary';
+          case 'Reserva': return 'outline'; // Usamos outline para reservas
+          default: return 'secondary';
+      }
+  }
+
 
   return (
     <div className="space-y-6">
       <div>
         <h2 className="text-3xl font-bold tracking-tight">Reporte de Ingresos por Cliente</h2>
-        <p className="text-muted-foreground">Resume todos los pagos de membresías y compras en la tienda.</p>
+        <p className="text-muted-foreground">Resume todos los pagos de membresías, compras en la tienda y reservas de instalaciones.</p>
       </div>
 
       <div className="grid gap-4 md:grid-cols-3">
@@ -115,8 +135,9 @@ export function PaymentManagement() {
             <Scale className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
+            {/* El total ahora refleja todas las fuentes */}
             <div className="text-2xl font-bold text-green-600">{formatCurrency(totalIncome)}</div>
-            <p className="text-xs text-muted-foreground">Suma de todos los ingresos.</p>
+            <p className="text-xs text-muted-foreground">Suma de todos los ingresos, incluyendo reservas.</p>
           </CardContent>
         </Card>
       </div>
@@ -156,7 +177,8 @@ export function PaymentManagement() {
                   <TableRow key={`${item.type}-${item.id}`}>
                     <TableCell className="font-medium">{item.userName}</TableCell>
                     <TableCell>
-                      <Badge variant={item.type === 'Membresía' ? 'default' : 'secondary'}>{item.type}</Badge>
+                      {/* 🚨 FIX: Usamos la nueva función para el badge */}
+                      <Badge variant={getBadgeVariant(item.type)}>{item.type}</Badge>
                     </TableCell>
                     <TableCell className="text-muted-foreground">{item.concept}</TableCell>
                     <TableCell>{new Date(item.date).toLocaleDateString()}</TableCell>

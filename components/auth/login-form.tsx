@@ -199,27 +199,6 @@ export function LoginForm() {
         )}
       </Button>
 
-      {/* <-- Separador y Botón de Google --> */}
-      <div className="my-4 flex items-center">
-          <hr className="flex-grow border-t border-border" />
-          <span className="mx-4 text-sm text-muted-foreground">O</span>
-          <hr className="flex-grow border-t border-border" />
-      </div>
-      
-      <div className="w-full pt-2 flex justify-center">
-        <GoogleLogin
-          onSuccess={handleGoogleSuccess}
-          onError={handleGoogleError}
-          text="continue_with" 
-          theme="outline" 
-          type="standard"
-          size="large"
-          locale="es" 
-        />
-      </div>
-      {/* <-- FIN Botón de Google --> */}
-
-
       <div className="text-center text-sm text-muted-foreground">
         <p>Usuarios de prueba:</p>
         <p>Admin: admin@benefit.com / admin123</p>
