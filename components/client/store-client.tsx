@@ -1,3 +1,5 @@
+// File: components/client/store-client.tsx
+
 "use client"
 
 import { useState } from "react"
@@ -28,7 +30,8 @@ type Product = {
   discount?: number
 }
 
-export function StoreClient() {
+// 🚨 CORRECCIÓN: Se añade userId a las props
+export function StoreClient({ userId }: { userId: number }) { 
   const [searchTerm, setSearchTerm] = useState("")
   const [filterCategory, setFilterCategory] = useState<string>("all")
   const [cart, setCart] = useState<Record<number, number>>({})
@@ -138,7 +141,7 @@ export function StoreClient() {
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-3xl font-bold tracking-tight">Tienda BENEFIT</h2>
+        <h2 className="text-3xl font-bold tracking-tight">Tienda BENEFIT (User ID: {userId})</h2>
         <p className="text-muted-foreground">Encuentra todo lo que necesitas para tu entrenamiento</p>
       </div>
 

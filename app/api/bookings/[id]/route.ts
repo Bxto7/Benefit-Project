@@ -1,52 +1,38 @@
-// File: app/api/bookings/route.ts
+// File: app/api/bookings/[id]/route.ts
 
 import { type NextRequest, NextResponse } from "next/server";
 import { executeQuery } from "@/lib/mysql";
 
 /**
- * MANEJADOR GET: Obtener todas las reservas
+ * MANEJADOR GET: Obtener una reserva específica por su ID.
+ * (Generalmente no se usa, pero se mantiene si se requiere)
  */
-export async function GET() {
+export async function GET(request: NextRequest, { params }: { params: { id: string } }) {
+  // Simplemente devolvemos la respuesta JSON para el GET si existe.
   try {
-    const bookings = await executeQuery(
-      `SELECT 
-         b.id, b.booking_date, b.start_time, b.end_time, b.status, b.total_cost, b.notes,
-         CONCAT(u.first_name, ' ', u.last_name) as userName,
-         f.name as facility
-       FROM bookings b
-       JOIN users u ON b.user_id = u.id
-       JOIN facilities f ON b.facility_id = f.id
-       ORDER BY b.booking_date DESC, b.start_time ASC`,
-      []
-    );
-    return NextResponse.json(bookings);
-  } catch (error: any) {
-    console.error("Error al obtener las reservas:", error);
-    return NextResponse.json({ message: "Error interno del servidor" }, { status: 500 });
+      const bookings = await executeQuery("SELECT * FROM bookings WHERE id = ?", [params.id]) as any[];
+      if (bookings.length === 0) {
+          return NextResponse.json({ message: "Reserva no encontrada" }, { status: 404 });
+      }
+      return NextResponse.json(bookings[0]);
+  } catch (error) {
+       return NextResponse.json({ message: "Error interno del servidor" }, { status: 500 });
   }
 }
 
 /**
- * MANEJADOR POST: Crear una nueva reserva
+ * MANEJADOR DELETE: Eliminar una reserva específica por su ID.
  */
-export async function POST(request: NextRequest) {
+export async function DELETE(request: NextRequest, { params }: { params: { id: string } }) {
   try {
-    const { user_id, facility_id, booking_date, start_time, end_time, total_cost, notes } = await request.json();
-
-    // Validaciones básicas
-    if (!user_id || !facility_id || !booking_date || !start_time || !end_time) {
-      return NextResponse.json({ message: "Faltan campos obligatorios" }, { status: 400 });
-    }
-
-    const result = await executeQuery(
-      `INSERT INTO bookings (user_id, facility_id, booking_date, start_time, end_time, status, total_cost, notes) 
-       VALUES (?, ?, ?, ?, ?, 'confirmed', ?, ?)`,
-      [user_id, facility_id, booking_date, start_time, end_time, total_cost, notes]
-    );
-
-    return NextResponse.json({ message: "Reserva creada exitosamente", data: result }, { status: 201 });
+    const { id } = params;
+    
+    // Eliminar la reserva de la base de datos
+    await executeQuery("DELETE FROM bookings WHERE id = ?", [id]);
+    
+    return new Response(null, { status: 204 }); // No Content - Eliminación exitosa
   } catch (error: any) {
-    console.error("Error al crear la reserva:", error);
+    console.error(`Error al eliminar reserva ${params.id}:`, error);
     return NextResponse.json({ message: "Error interno del servidor" }, { status: 500 });
   }
 }

@@ -5,7 +5,7 @@ import { executeQuery } from "@/lib/mysql";
 
 /**
  * MANEJADOR GET: Obtiene un historial unificado de todos los ingresos de clientes.
- * Combina los pagos de membresías y las órdenes de la tienda.
+ * Ahora combina: Membresías, Tienda y Reservas.
  */
 export async function GET() {
   try {
@@ -45,8 +45,26 @@ export async function GET() {
       []
     )) as any[];
 
-    // Combinar los dos arrays de resultados
-    const allIncome = [...membershipPayments, ...storeOrders];
+    // 🚨 Consulta 3: Obtener ingresos por reservas completadas y confirmadas con costo > 0
+    const bookingPayments = (await executeQuery(
+      `SELECT 
+         b.id, 
+         b.total_cost as amount, 
+         b.created_at as date, 
+         b.status,
+         'Reserva' as type,
+         f.name as concept,
+         CONCAT(u.first_name, ' ', u.last_name) as userName
+       FROM bookings b
+       JOIN users u ON b.user_id = u.id
+       JOIN facilities f ON b.facility_id = f.id
+       WHERE b.status = 'confirmed' AND b.total_cost > 0`,
+      []
+    )) as any[];
+
+
+    // Combinar los TRES arrays de resultados
+    const allIncome = [...membershipPayments, ...storeOrders, ...bookingPayments];
 
     // Ordenar todos los movimientos por fecha, del más reciente al más antiguo
     allIncome.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());

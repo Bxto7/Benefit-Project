@@ -1,14 +1,16 @@
+// File: components/admin/admin-dashboard.tsx
+
 "use client";
 
 import { useState, useEffect } from "react";
-import { useTheme } from "next-themes"; // Importa el hook para usar temas
+import { useTheme } from "next-themes"; 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"; // Importa Dialog
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"; // Importa Select
-import { Label } from "@/components/ui/label"; // Importa Label
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"; 
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"; 
+import { Label } from "@/components/ui/label"; 
 import {
   Users,
   CreditCard,
@@ -24,7 +26,7 @@ import {
   LogOut,
 } from "lucide-react";
 
-// Importamos todos los componentes de gestión que usará el dashboard
+// Importamos todos los componentes de gestión
 import { UserManagement } from "./user-management";
 import { MembershipManagement } from "./membership-management";
 import { PaymentManagement } from "./payment-management";
@@ -47,14 +49,16 @@ type SummaryData = {
   totalUsers: number;
   monthlyIncome: number;
   pendingPayments: number;
+  // 🚨 Campo añadido para reflejar la suma total de ingresos
+  totalRevenue: number; 
 };
 
 export function AdminDashboard() {
   const [activeTab, setActiveTab] = useState("overview");
   const [summaryData, setSummaryData] = useState<SummaryData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const { setTheme } = useTheme(); // Hook para cambiar el tema
-  const [isSettingsOpen, setIsSettingsOpen] = useState(false); // Estado para el modal de configuración
+  const { setTheme } = useTheme(); 
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false); 
 
   // useEffect para cargar los datos del resumen
   useEffect(() => {
@@ -63,11 +67,12 @@ export function AdminDashboard() {
       try {
         const response = await fetch('/api/reports/summary');
         if (!response.ok) throw new Error("No se pudo cargar el resumen");
-        const data = await response.json();
+        const data: SummaryData = await response.json(); // Usamos el tipo SummaryData
         setSummaryData(data);
       } catch (error) {
         console.error("Error al cargar datos del resumen:", error);
-        setSummaryData({ totalUsers: 0, monthlyIncome: 0, pendingPayments: 0 });
+        // Aseguramos que los valores sean 0 en caso de error
+        setSummaryData({ totalUsers: 0, monthlyIncome: 0, pendingPayments: 0, totalRevenue: 0 }); 
       } finally {
         setIsLoading(false);
       }
@@ -91,7 +96,7 @@ export function AdminDashboard() {
           <div className="flex items-center space-x-4"><h1 className="text-2xl font-bold text-primary">BENEFIT</h1><Badge variant="secondary">Panel de Administración</Badge></div>
           <div className="flex items-center space-x-4">
             
-            {/* --- BOTÓN DE CONFIGURACIÓN FUNCIONAL --- */}
+            {/* --- BOTÓN DE CONFIGURACIÓN --- */}
             <Dialog open={isSettingsOpen} onOpenChange={setIsSettingsOpen}>
               <DialogTrigger asChild>
                 <Button variant="ghost" size="sm">
@@ -145,21 +150,29 @@ export function AdminDashboard() {
             <TabsContent value="overview" className="space-y-6">
               <div><h2 className="text-3xl font-bold tracking-tight">Dashboard</h2><p className="text-muted-foreground">Resumen general del gimnasio</p></div>
               <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+                
+                {/* 🚨 Tarjeta 1: Ingresos Totales (Membresías + Reservas) */}
                 <Card>
-                  <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2"><CardTitle className="text-sm font-medium">Usuarios Totales</CardTitle><Users className="h-4 w-4 text-muted-foreground" /></CardHeader>
-                  <CardContent><div className="text-2xl font-bold">{isLoading ? '...' : summaryData?.totalUsers}</div><p className="text-xs text-muted-foreground">Clientes, admins y entrenadores.</p></CardContent>
+                  <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2"><CardTitle className="text-sm font-medium">Ingresos Totales</CardTitle><DollarSign className="h-4 w-4 text-green-600" /></CardHeader>
+                  <CardContent><div className="text-2xl font-bold">{isLoading ? '...' : formatCurrency(summaryData?.totalRevenue || 0)}</div><p className="text-xs text-muted-foreground">Total histórico (Membresías y Reservas).</p></CardContent>
                 </Card>
+                
+                {/* Tarjeta 2: Ingresos Mensuales */}
                 <Card>
                   <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2"><CardTitle className="text-sm font-medium">Ingresos Mensuales</CardTitle><DollarSign className="h-4 w-4 text-muted-foreground" /></CardHeader>
                   <CardContent><div className="text-2xl font-bold">{isLoading ? '...' : formatCurrency(summaryData?.monthlyIncome || 0)}</div><p className="text-xs text-muted-foreground">Ingresos de clientes del último mes.</p></CardContent>
                 </Card>
+                
+                {/* Tarjeta 3: Pagos Pendientes */}
                 <Card>
                   <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2"><CardTitle className="text-sm font-medium">Pagos Pendientes</CardTitle><Clock className="h-4 w-4 text-muted-foreground" /></CardHeader>
                   <CardContent><div className="text-2xl font-bold">{isLoading ? '...' : summaryData?.pendingPayments}</div><p className="text-xs text-muted-foreground">Clientes con membresías por pagar.</p></CardContent>
                 </Card>
+                
+                {/* Tarjeta 4: Usuarios Totales */}
                 <Card>
-                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2"><CardTitle className="text-sm font-medium">Estado del Sistema</CardTitle><Badge variant="outline" className="bg-green-100 text-green-800">Operacional</Badge></CardHeader>
-                    <CardContent><div className="text-2xl font-bold">En Línea</div><p className="text-xs text-muted-foreground">Todos los servicios funcionan.</p></CardContent>
+                  <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2"><CardTitle className="text-sm font-medium">Usuarios Totales</CardTitle><Users className="h-4 w-4 text-muted-foreground" /></CardHeader>
+                  <CardContent><div className="text-2xl font-bold">{isLoading ? '...' : summaryData?.totalUsers}</div><p className="text-xs text-muted-foreground">Clientes, admins y entrenadores.</p></CardContent>
                 </Card>
               </div>
               <Card>
