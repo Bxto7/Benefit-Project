@@ -39,7 +39,7 @@ const formatCurrency = (value: number) => {
   }).format(value);
 };
 
-// Definimos un tipo para el plan de membresía
+// Se definen los tipos para los datos
 type Plan = {
   id: number;
   name: string;
@@ -50,25 +50,22 @@ type Plan = {
   status: 'active' | 'inactive';
 };
 
-// 👇 NUEVO: Definimos un tipo explícito para el estado del formulario
 type PlanFormData = {
-    id?: number;
-    name: string;
-    description: string;
-    price: string | number;
-    duration_months: string | number;
-    features: string;
-    status: 'active' | 'inactive';
+  id?: number;
+  name: string;
+  description: string;
+  price: string | number;
+  duration_months: string | number;
+  features: string;
+  status: 'active' | 'inactive';
 };
 
 // --- Formulario reutilizable para Crear y Editar ---
-const PlanForm = ({ onSave, onCancel, initialData }: { onSave: (plan: any) => void; onCancel: () => void; initialData?: Plan | null }) => {
-  
-  const featuresAsArray = initialData?.features 
-    ? (typeof initialData.features === 'string' ? JSON.parse(initialData.features) : initialData.features) 
+const PlanForm = ({ onSave, onCancel, initialData }: { onSave: (plan: any) => void; onCancel: () => void; initialData?: Plan | null; }) => {
+  const featuresAsArray = initialData?.features
+    ? (typeof initialData.features === 'string' ? JSON.parse(initialData.features) : initialData.features)
     : [];
 
-  // Usamos el nuevo tipo para el estado
   const [formData, setFormData] = useState<PlanFormData>({
     id: initialData?.id,
     name: initialData?.name || "",
@@ -80,10 +77,9 @@ const PlanForm = ({ onSave, onCancel, initialData }: { onSave: (plan: any) => vo
   });
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-    const { id, value } = e.target;
-    setFormData(prev => ({ ...prev, [id]: value }));
+    setFormData(prev => ({ ...prev, [e.target.id]: e.target.value }));
   };
-  
+
   const handleStatusChange = (value: 'active' | 'inactive') => {
     setFormData(prev => ({ ...prev, status: value }));
   };
@@ -141,17 +137,12 @@ const PlanForm = ({ onSave, onCancel, initialData }: { onSave: (plan: any) => vo
   );
 };
 
-
+// --- COMPONENTE PRINCIPAL ---
 export function MembershipManagement() {
   const [plans, setPlans] = useState<Plan[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [selectedPlan, setSelectedPlan] = useState<Plan | null>(null);
-
-  useEffect(() => {
-    fetchPlans();
-  }, []);
 
   const fetchPlans = async () => {
     setIsLoading(true);
@@ -165,12 +156,16 @@ export function MembershipManagement() {
       setIsLoading(false);
     }
   };
-  
+
+  useEffect(() => {
+    fetchPlans();
+  }, []);
+
   const handleOpenForm = (plan: Plan | null) => {
       setSelectedPlan(plan);
       setIsFormOpen(true);
   };
-  
+
   const handleCloseForm = () => {
       setIsFormOpen(false);
       setSelectedPlan(null);
@@ -267,8 +262,7 @@ export function MembershipManagement() {
           </Table>
         </CardContent>
       </Card>
-      
-      {/* Modal para Crear/Editar Planes */}
+
       <Dialog open={isFormOpen} onOpenChange={setIsFormOpen}>
           <DialogContent className="sm:max-w-lg">
             <DialogHeader>
@@ -282,4 +276,4 @@ export function MembershipManagement() {
         </Dialog>
     </div>
   );
-} 
+}

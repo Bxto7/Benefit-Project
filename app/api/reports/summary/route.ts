@@ -3,50 +3,42 @@
 import { NextResponse } from "next/server";
 import { executeQuery } from "@/lib/mysql";
 
-/**
- * MANEJADOR GET: Obtiene un resumen de las métricas clave del gimnasio.
- * Se activa con una petición a /api/reports/summary
- */
 export async function GET() {
   try {
-    // Consulta 1: Calcular ingresos totales de pagos completados
-    const revenueResult = (await executeQuery(
-      "SELECT SUM(amount) as totalRevenue FROM payments WHERE status = 'completed'",
+    // 1. Contar TODOS los usuarios (clientes, admin, entrenadores)
+    const totalUsersResult = (await executeQuery(
+      "SELECT COUNT(id) as totalUsers FROM users",
       []
     )) as any[];
-    const totalRevenue = revenueResult[0].totalRevenue || 0;
+    const totalUsers = totalUsersResult[0].totalUsers || 0;
 
-    // Consulta 2: Contar nuevos miembros registrados en el último mes
-    const newMembersResult = (await executeQuery(
-      "SELECT COUNT(id) as newMembers FROM users WHERE role = 'client' AND created_at >= DATE_SUB(NOW(), INTERVAL 1 MONTH)",
+    // 2. Sumar SOLO los ingresos por membresías de clientes del último mes
+    const monthlyIncomeResult = (await executeQuery(
+      `SELECT SUM(amount) as monthlyIncome 
+       FROM payments 
+       WHERE status = 'completed' AND payment_date >= DATE_SUB(NOW(), INTERVAL 1 MONTH)`,
       []
     )) as any[];
-    const newMembers = newMembersResult[0].newMembers || 0;
+    const monthlyIncome = monthlyIncomeResult[0].monthlyIncome || 0;
 
-    // Consulta 3: Contar miembros con membresía activa
-    const activeMembersResult = (await executeQuery(
-      "SELECT COUNT(id) as activeMembers FROM user_memberships WHERE status = 'active'",
+    // 3. Contar clientes con membresías pendientes o vencidas
+    const pendingPaymentsResult = (await executeQuery(
+      `SELECT COUNT(id) as pendingPayments 
+       FROM user_memberships 
+       WHERE status = 'active' AND (payment_status = 'pending' OR payment_status = 'overdue')`,
       []
     )) as any[];
-    const activeMembers = activeMembersResult[0].activeMembers || 0;
+    const pendingPayments = pendingPaymentsResult[0].pendingPayments || 0;
 
-    // Consulta 4: Contar reservas para el día de hoy
-    const todayBookingsResult = (await executeQuery(
-      "SELECT COUNT(id) as todayBookings FROM bookings WHERE booking_date = CURDATE()",
-      []
-    )) as any[];
-    const todayBookings = todayBookingsResult[0].todayBookings || 0;
-
-    // Devolvemos todos los datos calculados en un solo objeto JSON
+    // Devolvemos los datos calculados
     return NextResponse.json({
-      totalRevenue,
-      newMembers,
-      activeMembers,
-      todayBookings,
+      totalUsers,
+      monthlyIncome,
+      pendingPayments,
     });
 
   } catch (error: any) {
     console.error("Error al generar el resumen de reportes:", error);
-    return NextResponse.json({ message: "Error interno del servidor" }, { status: 500 });
+    return NextResponse.json({ message: `Error en la base de datos: ${error.message}` }, { status: 500 });
   }
 }
