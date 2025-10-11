@@ -3,16 +3,18 @@
 import { NextResponse } from "next/server";
 import { executeQuery } from "@/lib/mysql";
 
-// 🚨 FUNCIÓN DE AYUDA: Extrae, parsea y asegura un valor numérico (0 si falla)
-// Esta es la clave para prevenir NaN y asegurar que los decimales se sumen correctamente.
+// 🚨 CORRECCIÓN 1: Implementar chequeo de seguridad robusto en la función auxiliar.
+// Usamos Optional Chaining (`?.`) para acceder de forma segura a [0] solo si existe.
 const safelyParseRevenue = (resultArray: any[], fieldName: string): number => {
-    // 1. Chequeo de seguridad: Si el array está vacío o si el valor es nulo, devuelve 0.
-    if (!resultArray || resultArray.length === 0 || resultArray[0][fieldName] === null || resultArray[0][fieldName] === undefined) {
+    // Acceso seguro al campo usando Optional Chaining: resultArray?.[0]?.[fieldName]
+    const value = resultArray?.[0]?.[fieldName]; 
+
+    if (value === null || value === undefined) {
         return 0;
     }
-    // 2. Usamos parseFloat con un fallback a 0 si la conversión falla (previene NaN)
-    const value = parseFloat(resultArray[0][fieldName]);
-    return isNaN(value) ? 0 : value;
+    // Usamos parseFloat con un fallback a 0 si la conversión falla (previene NaN)
+    const floatValue = parseFloat(value);
+    return isNaN(floatValue) ? 0 : floatValue;
 };
 
 
@@ -23,7 +25,8 @@ export async function GET() {
       "SELECT COUNT(id) as totalUsers FROM users",
       []
     )) as any[];
-    const totalUsers = totalUsersResult[0].totalUsers || 0;
+    // 🚨 CORRECCIÓN 2: Uso del patrón de acceso seguro (`?.[0]?.totalUsers`)
+    const totalUsers = totalUsersResult?.[0]?.totalUsers || 0; 
 
     // --- CÁLCULO DE INGRESOS TOTALES (HISTÓRICO) ---
 
@@ -81,7 +84,8 @@ export async function GET() {
        WHERE status = 'active' AND (payment_status = 'pending' OR payment_status = 'overdue')`,
       []
     )) as any[];
-    const pendingPayments = pendingPaymentsResult[0].pendingPayments || 0;
+    // 🚨 CORRECCIÓN 3: Uso del patrón de acceso seguro
+    const pendingPayments = pendingPaymentsResult?.[0]?.pendingPayments || 0;
 
     return NextResponse.json({
       totalUsers,

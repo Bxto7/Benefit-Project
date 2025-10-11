@@ -6,6 +6,7 @@ import { useEffect } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { useToast } from '@/hooks/use-toast';
 import { AdminDashboard } from "@/components/admin/admin-dashboard"
+import React, { Suspense } from 'react'; // <<<< AÑADIDO: Importar Suspense
 
 function ToastActivator() {
     const searchParams = useSearchParams();
@@ -38,9 +39,13 @@ function ToastActivator() {
 
 export default function AdminDashboardPage() {
     return (
-        <>
+        // <<< CORRECCIÓN: Se envuelve en Suspense para manejar useSearchParams >>>
+        <Suspense fallback={<div>Cargando dashboard de administración...</div>}> 
             <ToastActivator />
             <AdminDashboard />
-        </>
+        </Suspense>
     );
 }
+
+// <<< CORRECCIÓN: Fuerza el renderizado dinámico para evitar la falla de conexión a DB >>>
+export const dynamic = 'force-dynamic';

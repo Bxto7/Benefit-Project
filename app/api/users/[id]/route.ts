@@ -3,9 +3,9 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { executeQuery } from "@/lib/mysql";
 import bcrypt from "bcryptjs"; 
+import { toNullable } from "@/lib/utils"; // <<< AÑADIDO: Importar toNullable >>>
 
-// Función auxiliar para convertir valores vacíos a NULL
-const toNullable = (value: any) => (value === "" || value === undefined || value === null) ? null : value;
+// 🚨 Se elimina la definición local de toNullable ya que se importa de "@/lib/utils"
 
 /**
  * MANEJADOR GET: Obtener un usuario específico por su ID y su estado de membresía activa.
@@ -14,7 +14,7 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
   try {
     const { id } = params;
     
-    // 🚨 FIX CRÍTICO: Se eliminan las referencias a fitness_goals y medical_conditions
+    // Consulta con los campos correctos (first_name, last_name, profile_image)
     const query = `
       SELECT 
         u.id, u.first_name, u.last_name, u.email, u.phone, u.role, u.status, 
@@ -42,6 +42,7 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
     return NextResponse.json(userData);
   } catch (error: any) {
     console.error(`Error al obtener usuario ${params.id}:`, error);
+    // Este mensaje de error interno puede ser el que ve en el log
     return NextResponse.json({ message: `Error interno del servidor: ${error.sqlMessage || error.message}` }, { status: 500 });
   }
 }
@@ -57,10 +58,10 @@ export async function PUT(request: NextRequest, { params }: { params: { id: stri
       first_name, last_name, email, phone, gender, date_of_birth, address, 
       emergency_contact_name, emergency_contact_phone, 
       profile_image_url
-      // Los campos de fitness se reciben, pero se ignoran en la consulta.
+      // Se ignoran otros campos no mapeados a la DB
     } = body;
     
-    // **Validación de campos obligatorios**
+    // Validación de campos obligatorios
     if (!first_name || !last_name || !email) {
         return NextResponse.json({ message: "Nombre, apellido y email son obligatorios." }, { status: 400 });
     }
@@ -69,7 +70,7 @@ export async function PUT(request: NextRequest, { params }: { params: { id: stri
         first_name,
         last_name,
         email,
-        toNullable(phone),
+        toNullable(phone), // Usando toNullable importado
         toNullable(gender),
         toNullable(date_of_birth),
         toNullable(address),
@@ -79,7 +80,7 @@ export async function PUT(request: NextRequest, { params }: { params: { id: stri
         id
     ];
 
-    // Consulta de actualización SIN campos de fitness
+    // Consulta de actualización
     await executeQuery(
       `UPDATE users SET 
        first_name = ?, last_name = ?, email = ?, phone = ?, gender = ?, date_of_birth = ?, address = ?,
@@ -106,6 +107,7 @@ export async function PATCH(request: NextRequest, { params }: { params: { id: st
   try {
     const { id } = params;
     const { oldPassword, newPassword } = await request.json();
+    // ... (El resto de la lógica de PATCH es correcto) ...
 
     if (!oldPassword || !newPassword || newPassword.length < 8) {
       return NextResponse.json({ message: "La nueva contraseña debe tener al menos 8 caracteres y no estar vacía." }, { status: 400 });

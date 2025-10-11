@@ -18,7 +18,8 @@ export async function GET(request: Request, { params }: { params: { id: string }
             "SELECT COUNT(id) as workoutsCompleted FROM user_workouts WHERE user_id = ? AND status = 'completed'",
             [id] 
         )) as any[];
-        const workoutsCompleted = workoutsResult[0].workoutsCompleted || 0;
+        // <<< FIX: Usar acceso seguro (?. [0]?. ) >>>
+        const workoutsCompleted = workoutsResult?.[0]?.workoutsCompleted || 0; 
 
         // 2. Encontrar la próxima reserva confirmada del usuario
         const nextBookingResult = (await executeQuery(
@@ -29,14 +30,21 @@ export async function GET(request: Request, { params }: { params: { id: string }
              LIMIT 1`,
             [id] 
         )) as any[];
-        const nextBooking = nextBookingResult.length > 0 ? `${new Date(nextBookingResult[0].booking_date).toLocaleDateString()} ${nextBookingResult[0].start_time.substring(0,5)}` : "Ninguna";
+        
+        // <<< FIX: Usar acceso seguro en el mapeo de resultados >>>
+        const nextBookingData = nextBookingResult?.[0];
+        const nextBooking = nextBookingData ? 
+            `${new Date(nextBookingData.booking_date).toLocaleDateString()} ${nextBookingData.start_time.substring(0,5)}` 
+            : "Ninguna"; // Manejo seguro de array vacío
 
         // 3. Calcular días restantes de la membresía activa
         const membershipResult = (await executeQuery(
             "SELECT DATEDIFF(end_date, CURDATE()) as daysLeft FROM user_memberships WHERE user_id = ? AND status = 'active' LIMIT 1",
             [id] 
         )) as any[];
-        const membershipDaysLeft = membershipResult.length > 0 ? membershipResult[0].daysLeft : 0;
+        
+        // <<< FIX: Usar acceso seguro (?. [0]?. ) >>>
+        const membershipDaysLeft = membershipResult?.[0]?.daysLeft || 0;
 
         return NextResponse.json({
             workoutsCompleted,

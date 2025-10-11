@@ -9,7 +9,7 @@ INSERT INTO membership_plans (name, description, price, duration_months, feature
 
 -- Insert admin user (password: admin123)
 INSERT INTO users (email, password_hash, first_name, last_name, phone, role, status) VALUES
-('admin@benefit.com', '$2b$10$rQZ9QmZ9QmZ9QmZ9QmZ9Qu', 'Admin', 'BENEFIT', '+51987654321', 'admin', 'active');
+('admin@benefit.com', '$2b$10$toSAq61aF6xd/g02XzLzSeeUTHvNcnPwUi9Umzan7H9WcGxLdeEm6', 'Admin', 'BENEFIT', '+51987654321', 'admin', 'active');
 
 -- Insert trainer (password: trainer123)
 INSERT INTO users (email, password_hash, first_name, last_name, phone, role, status) VALUES

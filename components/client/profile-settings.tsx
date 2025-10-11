@@ -85,6 +85,7 @@ export function ProfileSettings({ userId }: { userId: number }) {
       const data: any = await response.json(); 
       
       setProfile({
+          // 🚨 CORRECCIÓN: Usar data.first_name y data.last_name del objeto de la API
           first_name: data.first_name || '',
           last_name: data.last_name || '',
           email: data.email || '',
@@ -94,10 +95,10 @@ export function ProfileSettings({ userId }: { userId: number }) {
           address: data.address || null,
           emergency_contact_name: data.emergency_contact_name || null,
           emergency_contact_phone: data.emergency_contact_phone || null,
-          // 🚨 FIX: Inicializamos los campos de fitness como null, ya que no son devueltos por la API
+          // ... (el resto de los campos siguen) ...
           fitness_goals: null, 
           medical_conditions: null,
-          profile_image_url: data.profile_image_url || null, 
+          profile_image_url: data.profile_image || null, // Usamos u.profile_image del SQL/route.ts]
           status: data.is_membership_active ? 'active' : 'inactive', 
       });
       

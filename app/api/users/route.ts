@@ -3,6 +3,7 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { executeQuery } from "@/lib/mysql";
 import bcrypt from "bcryptjs";
+import { toNullable } from "@/lib/utils"; // <<< AÑADIDO: Importar la función auxiliar >>>
 
 /**
  * MANEJADOR GET: Obtener todos los usuarios
@@ -57,10 +58,14 @@ export async function POST(request: NextRequest) {
     // Si todas las validaciones pasan, se procede a guardar.
 
     const hashedPassword = await bcrypt.hash(password, 10);
+    
+    // <<< CORRECCIÓN CLAVE: Usar toNullable para que sea NULL si está vacío o undefined >>>
+    const nullablePhone = toNullable(phone);
 
     const result = await executeQuery(
       "INSERT INTO users (first_name, last_name, email, phone, role, password_hash, status) VALUES (?, ?, ?, ?, ?, ?, 'active')",
-      [firstName, lastName, email, phone, role, hashedPassword]
+      // Usar nullablePhone en la lista de parámetros
+      [firstName, lastName, email, nullablePhone, role, hashedPassword]
     );
 
     return NextResponse.json({ message: "Usuario creado exitosamente", data: result }, { status: 201 });

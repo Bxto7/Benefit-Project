@@ -22,11 +22,14 @@ export async function GET(request: Request, { params }: { params: { id: string }
             [id] 
         )) as any[];
 
-        if (memberships.length === 0) {
-            return NextResponse.json(null); // No hay membresía activa/pagada
+        // 🚨 CORRECCIÓN CLAVE: Usar acceso seguro (?.[0]) para evitar el fallo de compilación.
+        const activeMembership = memberships?.[0]; 
+
+        if (!activeMembership) {
+            // Esto maneja el caso de array vacío en build time y el caso real de no membresía activa
+            return NextResponse.json(null); 
         }
 
-        const activeMembership = memberships[0];
         // Asegurar que el campo features sea un array si está como string JSON
         try {
              activeMembership.features = JSON.parse(activeMembership.features || '[]');

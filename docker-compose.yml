@@ -1,0 +1,54 @@
+
+services:
+  # --- 1. Servicio de Base de Datos MySQL (db) ---
+  db:
+    image: mysql:8.0
+    restart: always
+    environment:
+      # VARIABLES CRÍTICAS DE MYSQL
+      MYSQL_ROOT_PASSWORD: benefitgym # ¡Cambiar esto!
+      MYSQL_DATABASE: benefit_gym              # Usado en lib/mysql.ts
+      MYSQL_USER: userbenefit                         # ¡Cambiar esto!
+      MYSQL_PASSWORD: benefitgym          # ¡Cambiar esto!
+    ports:
+      # Opcional: Mapea el puerto al host para acceso externo (como phpMyAdmin o Sequel Pro)
+      - "3306:3306"
+    volumes:
+      # Persistencia de datos
+      - db_data:/var/lib/mysql
+      # Scripts de inicialización (se ejecutan al crear el contenedor por primera vez)
+      # Usamos el script que crea la base de datos y los datos iniciales
+      - ./scripts/mysql-01-create-database-schema-fixed.sql:/docker-entrypoint-initdb.d/01-schema.sql
+      - ./scripts/mysql-02-seed-initial-data.sql:/docker-entrypoint-initdb.d/02-data.sql
+    healthcheck:
+      # Verifica que el servicio MySQL esté realmente listo para conexiones
+      test: ["CMD", "mysqladmin" ,"ping", "-h", "localhost", "-u", "userbenefit", "-pbenefitgym"]
+      timeout: 10s
+      retries: 5
+      start_period: 20s
+
+  # --- 2. Servicio de la Aplicación Next.js (app) ---
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: always
+    ports:
+      - "3000:3000"
+    environment:
+      # VARIABLES DE CONEXIÓN A LA BASE DE DATOS (Usadas en lib/mysql.ts)
+      DB_HOST: db       # El nombre del servicio de la base de datos
+      DB_USER: userbenefit 
+      DB_PASSWORD: benefitgym
+      DB_NAME: benefit_gym
+      DB_PORT: 3306
+      # VARIABLES SENSIBLES DE LA APLICACIÓN
+      JWT_SECRET: este-es-un-secreto-muy-largo-y-seguro-para-mi-app
+      NEXT_PUBLIC_GOOGLE_CLIENT_ID: 106449784639-aq7hnhdq1u89nsh07tjk2vhipkjdcu15.apps.googleusercontent.com
+    depends_on:
+      # Espera a que la base de datos pase el Healthcheck antes de iniciar
+      db:
+        condition: service_healthy
+
+volumes:
+  db_data:
