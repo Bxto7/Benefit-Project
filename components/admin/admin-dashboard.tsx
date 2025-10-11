@@ -4,7 +4,14 @@
 
 import { useState, useEffect } from "react";
 import { useTheme } from "next-themes"; 
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+// 🚨 FIX CRÍTICO: Aseguramos que CardDescription y CardDescription estén en la lista.
+import { 
+  Card, 
+  CardContent, 
+  CardDescription, // <--- ESTO DEBE ESTAR DEFINIDO AQUÍ
+  CardHeader, 
+  CardTitle 
+} from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -24,6 +31,7 @@ import {
   Clock,
   Settings,
   LogOut,
+  Loader2, // <-- Componente Loader2
 } from "lucide-react";
 
 // Importamos todos los componentes de gestión
@@ -44,12 +52,12 @@ const formatCurrency = (value: number) => {
   }).format(value);
 };
 
-// Tipo para los datos que esperamos de la API de resumen
+// Tipo de datos que esperamos de la API de resumen
 type SummaryData = {
   totalUsers: number;
   monthlyIncome: number;
   pendingPayments: number;
-  // 🚨 Campo añadido para reflejar la suma total de ingresos
+  // 🚨 Añadido totalRevenue
   totalRevenue: number; 
 };
 
@@ -60,24 +68,23 @@ export function AdminDashboard() {
   const { setTheme } = useTheme(); 
   const [isSettingsOpen, setIsSettingsOpen] = useState(false); 
 
-  // useEffect para cargar los datos del resumen
+  // Función para cargar los datos del resumen
+  const fetchSummary = async () => {
+    setIsLoading(true);
+    try {
+      const response = await fetch('/api/reports/summary');
+      if (!response.ok) throw new Error("No se pudo cargar el resumen");
+      const data: SummaryData = await response.json(); 
+      setSummaryData(data);
+    } catch (error) {
+      console.error("Error al cargar datos del resumen:", error);
+      setSummaryData({ totalUsers: 0, monthlyIncome: 0, pendingPayments: 0, totalRevenue: 0 }); 
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
   useEffect(() => {
-    const fetchSummary = async () => {
-      setIsLoading(true);
-      try {
-        const response = await fetch('/api/reports/summary');
-        if (!response.ok) throw new Error("No se pudo cargar el resumen");
-        const data: SummaryData = await response.json(); // Usamos el tipo SummaryData
-        setSummaryData(data);
-      } catch (error) {
-        console.error("Error al cargar datos del resumen:", error);
-        // Aseguramos que los valores sean 0 en caso de error
-        setSummaryData({ totalUsers: 0, monthlyIncome: 0, pendingPayments: 0, totalRevenue: 0 }); 
-      } finally {
-        setIsLoading(false);
-      }
-    };
-    
     if (activeTab === 'overview') {
       fetchSummary();
     }
@@ -146,7 +153,7 @@ export function AdminDashboard() {
         </aside>
 
         <main className="flex-1 p-6 overflow-auto">
-          <Tabs value={activeTab}>
+          <Tabs value={activeTab} onValueChange={setActiveTab}>
             <TabsContent value="overview" className="space-y-6">
               <div><h2 className="text-3xl font-bold tracking-tight">Dashboard</h2><p className="text-muted-foreground">Resumen general del gimnasio</p></div>
               <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
@@ -154,13 +161,23 @@ export function AdminDashboard() {
                 {/* 🚨 Tarjeta 1: Ingresos Totales (Membresías + Reservas) */}
                 <Card>
                   <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2"><CardTitle className="text-sm font-medium">Ingresos Totales</CardTitle><DollarSign className="h-4 w-4 text-green-600" /></CardHeader>
-                  <CardContent><div className="text-2xl font-bold">{isLoading ? '...' : formatCurrency(summaryData?.totalRevenue || 0)}</div><p className="text-xs text-muted-foreground">Total histórico (Membresías y Reservas).</p></CardContent>
+                  <CardContent>
+                    {isLoading ? 
+                      <Loader2 className="h-5 w-5 animate-spin" /> : 
+                      <div className="text-2xl font-bold">{formatCurrency(summaryData?.totalRevenue || 0)}</div>}
+                    <p className="text-xs text-muted-foreground">Total histórico (Membresías y Reservas).</p>
+                  </CardContent>
                 </Card>
                 
                 {/* Tarjeta 2: Ingresos Mensuales */}
                 <Card>
                   <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2"><CardTitle className="text-sm font-medium">Ingresos Mensuales</CardTitle><DollarSign className="h-4 w-4 text-muted-foreground" /></CardHeader>
-                  <CardContent><div className="text-2xl font-bold">{isLoading ? '...' : formatCurrency(summaryData?.monthlyIncome || 0)}</div><p className="text-xs text-muted-foreground">Ingresos de clientes del último mes.</p></CardContent>
+                  <CardContent>
+                    {isLoading ? 
+                      <Loader2 className="h-5 w-5 animate-spin" /> :
+                      <div className="text-2xl font-bold">{formatCurrency(summaryData?.monthlyIncome || 0)}</div>}
+                    <p className="text-xs text-muted-foreground">Ingresos de clientes del último mes.</p>
+                  </CardContent>
                 </Card>
                 
                 {/* Tarjeta 3: Pagos Pendientes */}
@@ -176,6 +193,7 @@ export function AdminDashboard() {
                 </Card>
               </div>
               <Card>
+                {/* 🚨 FIX: CardDescription ahora está disponible */}
                 <CardHeader><CardTitle>Acciones Rápidas</CardTitle><CardDescription>Navega a las secciones más importantes.</CardDescription></CardHeader>
                 <CardContent>
                   <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">

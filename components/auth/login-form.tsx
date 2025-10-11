@@ -119,14 +119,6 @@ export function LoginForm() {
           "Iniciar Sesión"
         )}
       </Button>
-
-      <div className="text-center text-sm text-muted-foreground">
-        <p>Usuarios de prueba:</p>
-        <p>Admin: admin@benefit.com / admin123</p>
-        <p>Alex: alex.cueva@email.com / alex123</p>
-        <p>Carlos: carlos.tovar@email.com / carlos123</p>
-        <p>William: william.rojas@email.com / william123</p>
-      </div>
     </form>
   )
 }

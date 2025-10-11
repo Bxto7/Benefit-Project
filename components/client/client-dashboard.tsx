@@ -2,12 +2,19 @@
 
 "use client";
 
-import { useState, useEffect, useCallback } from "react"; // 🚨 Agregamos useCallback
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { useState, useEffect, useCallback } from "react";
+// 🚨 FIX CRÍTICO: Aseguramos la importación de todos los componentes Card
+import { 
+  Card, 
+  CardContent, 
+  CardDescription, // <--- ESTO DEBE SER IMPORTADO
+  CardHeader, 
+  CardTitle 
+} from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { User, CreditCard, ShoppingCart, Calendar, Dumbbell, Settings, LogOut, TrendingUp, DollarSign, ShoppingBag } from "lucide-react";
+import { User, CreditCard, ShoppingCart, Calendar, Dumbbell, Settings, LogOut, TrendingUp, DollarSign } from "lucide-react";
 
 // 👇 --- IMPORTACIONES CLAVE ---
 import { MyMembership } from "./my-membership";
@@ -18,59 +25,46 @@ import { ProfileSettings } from "./profile-settings";
 
 // Tipos para los datos
 type AuthUser = { id: number; first_name: string; };
-// Usaremos este tipo de forma más robusta:
-type ActiveMembership = { status: 'active' | 'inactive' | 'cancelled'; }; 
+type Membership = { status: 'active' | 'expired' | 'cancelled'; }; 
 
 export function ClientDashboard() {
   const [activeTab, setActiveTab] = useState("overview");
   const [user, setUser] = useState<AuthUser | null>(null);
-  // Almacenaremos el objeto de membresía activa para derivar el estado
-  const [activeMembership, setActiveMembership] = useState<ActiveMembership | null>(null); 
+  const [membership, setMembership] = useState<Membership | null>(null); 
   const [isLoading, setIsLoading] = useState(true);
 
-  // 💥 FIX 1: Función de carga envuelta en useCallback para estabilidad
+  // La función de fetch utiliza useCallback para estabilidad
   const fetchClientData = useCallback(async (userId: number) => {
     setIsLoading(true);
     try {
-      // Usamos el endpoint modificado que devuelve { currentMembership, pendingRenewal }
-      const [membershipRes] = await Promise.all([
-        fetch(`/api/client/membership/${userId}`)
-      ]);
-      const { currentMembership } = await membershipRes.json();
-      
-      // La clave es actualizar el estado con el objeto de membresía activa
-      setActiveMembership(currentMembership || null);
-      
+      const membershipRes = await fetch(`/api/client/membership/${userId}`); 
+      const membershipData = await membershipRes.json();
+      setMembership(membershipData); 
     } catch (error) {
       console.error("Error al cargar los datos del cliente:", error);
-      // En caso de error, aseguramos que el estado sea nulo
-      setActiveMembership(null);
+      setMembership(null); 
     } finally {
       setIsLoading(false);
     }
   }, []); 
 
-  // 💥 FIX 2: Función de Callback que fuerza la recarga de datos
-  const handleMembershipChange = useCallback(() => {
-    if (user?.id) {
-        // Notifica al padre que debe recargar el estado de membresía
-        fetchClientData(user.id); 
-    }
-  }, [user, fetchClientData]); // Depende de user y fetchClientData
-  
-  
   useEffect(() => {
     const storedUser = localStorage.getItem("user");
     if (storedUser) {
       const parsedUser = JSON.parse(storedUser);
       setUser(parsedUser);
-      fetchClientData(parsedUser.id);
+      fetchClientData(parsedUser.id); 
     } else {
       window.location.href = "/auth/login";
     }
-  }, [fetchClientData]); // Dependencia del useCallback
+  }, [fetchClientData]); 
 
-  // Función de utilería para el logout
+  const handleMembershipChange = useCallback(() => {
+    if (user?.id) {
+        fetchClientData(user.id); 
+    }
+  }, [user, fetchClientData]);
+
   const handleLogout = () => {
     localStorage.removeItem("user");
     localStorage.removeItem("token");
@@ -81,9 +75,7 @@ export function ClientDashboard() {
     return <div className="flex h-screen items-center justify-center">Cargando tu dashboard...</div>;
   }
   
-  // 🚨 FIX 3: La variable de control ahora se deriva del estado ActiveMembership
-  const hasMembership = activeMembership?.status === 'active';
-  const userIdValue = user.id;
+  const hasMembership = membership?.status === 'active';
 
   return (
     <div className="min-h-screen bg-background">
@@ -111,23 +103,23 @@ export function ClientDashboard() {
                 <TabsTrigger value="profile" className="justify-start"><User className="h-4 w-4 mr-2" />Mi Perfil</TabsTrigger>
                 
                 {/* Pestañas Bloqueadas / Desbloqueadas por hasMembership */}
-                {/* 🚨 FIX 4: La Tienda AHORA está disponible para TODOS */}
                 <TabsTrigger value="workouts" className="justify-start" disabled={!hasMembership}><Dumbbell className="h-4 w-4 mr-2" />Mis Rutinas</TabsTrigger>
                 <TabsTrigger value="bookings" className="justify-start" disabled={!hasMembership}><Calendar className="h-4 w-4 mr-2" />Mis Reservas</TabsTrigger>
-                <TabsTrigger value="store" className="justify-start"><ShoppingCart className="h-4 w-4 mr-2" />Tienda</TabsTrigger> {/* Eliminamos disabled={!hasMembership} */}
+                {/* FIX: La tienda está desbloqueada para todos */}
+                <TabsTrigger value="store" className="justify-start"><ShoppingCart className="h-4 w-4 mr-2" />Tienda</TabsTrigger>
               </TabsList>
             </Tabs>
           </nav>
         </aside>
 
         <main className="flex-1 p-6 overflow-auto">
-          <Tabs value={activeTab}>
+          <Tabs value={activeTab} onValueChange={setActiveTab}>
             <TabsContent value="overview">
               {!hasMembership ? (
                 <Card className="bg-primary/10 border-primary text-center">
                   <CardHeader>
                     <CardTitle className="text-2xl">¡Activa tu cuenta para empezar!</CardTitle>
-                    <CardDescription>Para acceder a la mayoría de las funcionalidades, necesitas una membresía activa.</CardDescription>
+                    <CardDescription>Para acceder a todas las funcionalidades como rutinas y reservas, necesitas una membresía activa.</CardDescription>
                   </CardHeader>
                   <CardContent>
                     <Button onClick={() => setActiveTab('membership')}>Ver Planes de Membresía</Button>
@@ -142,23 +134,20 @@ export function ClientDashboard() {
             </TabsContent>
             
             <TabsContent value="membership">
-                {/* Pasamos el callback para que MyMembership notifique los cambios */}
-                <MyMembership userId={userIdValue} onMembershipChange={handleMembershipChange} />
+                <MyMembership userId={user.id} onMembershipChange={handleMembershipChange} />
             </TabsContent>
 
-            {/* Renderizado condicional si las pestañas están activas */}
+            {/* Renderizado de contenido con userId */}
             <TabsContent value="workouts">
-                {hasMembership ? <MyWorkouts userId={userIdValue} /> : <div/>}
+                {hasMembership ? <MyWorkouts userId={user.id} /> : <div/>}
             </TabsContent>
             <TabsContent value="bookings">
-                {hasMembership ? <BookingsClient userId={userIdValue} /> : <div/>}
+                {hasMembership ? <BookingsClient userId={user.id} /> : <div/>}
             </TabsContent>
             <TabsContent value="store">
-                {/* FIX 5: Renderizar la tienda siempre, ya que está desbloqueada */}
-                <StoreClient userId={userIdValue} />
+                <StoreClient userId={user.id} />
             </TabsContent>
-            
-            <TabsContent value="profile"><ProfileSettings userId={userIdValue} /></TabsContent>
+            <TabsContent value="profile"><ProfileSettings userId={user.id} /></TabsContent>
           </Tabs>
         </main>
       </div>
