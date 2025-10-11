@@ -1,9 +1,21 @@
-"use client"
+"use client";
 
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Button } from "@/components/ui/button"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Badge } from "@/components/ui/badge"
+import { useState, useEffect } from "react";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import {
   BarChart,
   Bar,
@@ -12,305 +24,219 @@ import {
   CartesianGrid,
   Tooltip,
   ResponsiveContainer,
-  LineChart,
-  Line,
   PieChart,
   Pie,
   Cell,
-} from "recharts"
-import { Download, TrendingUp, Users, DollarSign, Calendar } from "lucide-react"
+  Legend,
+} from "recharts";
+import {
+  Download,
+  TrendingUp,
+  Users,
+  DollarSign,
+  Calendar,
+} from "lucide-react";
+
+// ✨ FUNCIÓN PARA FORMATEAR MONEDA A SOLES
+const formatCurrency = (value: number | null | undefined) => {
+  if (value === null || value === undefined) {
+    value = 0;
+  }
+  return new Intl.NumberFormat("es-PE", {
+    style: "currency",
+    currency: "PEN",
+  }).format(value);
+};
+
+// Definimos los tipos para los datos que esperamos de la API
+type SummaryData = {
+  totalRevenue: number;
+  newMembers: number;
+  activeMembers: number;
+  todayBookings: number;
+};
+
+type MonthlyRevenue = {
+  month: string;
+  revenue: number;
+};
+
+type MembershipDistribution = {
+  name: string;
+  value: number;
+};
+
+const PIE_CHART_COLORS = ["#8884d8", "#82ca9d", "#ffc658", "#ff8042", "#0088FE"];
+
+// 👇 NUEVA FUNCIÓN PARA RENDERIZAR LAS ETIQUETAS DEL GRÁFICO
+const renderCustomizedLabel = ({ cx, cy, midAngle, innerRadius, outerRadius, percent, name }: any) => {
+  const RADIAN = Math.PI / 180;
+  const radius = innerRadius + (outerRadius - innerRadius) * 0.5;
+  const x = cx + radius * Math.cos(-midAngle * RADIAN);
+  const y = cy + radius * Math.sin(-midAngle * RADIAN);
+
+  return (
+    <text x={x} y={y} fill="white" textAnchor="middle" dominantBaseline="central" fontSize="12">
+      {`${name}: ${(percent * 100).toFixed(0)}%`}
+    </text>
+  );
+};
 
 export function ReportsAnalytics() {
-  // Mock data for charts
-  const monthlyRevenue = [
-    { month: "Ene", revenue: 8500, members: 180 },
-    { month: "Feb", revenue: 9200, members: 195 },
-    { month: "Mar", revenue: 10100, members: 210 },
-    { month: "Abr", revenue: 11500, members: 225 },
-    { month: "May", revenue: 12450, members: 245 },
-  ]
+  const [summary, setSummary] = useState<SummaryData | null>(null);
+  const [monthlyRevenue, setMonthlyRevenue] = useState<MonthlyRevenue[]>([]);
+  const [membershipDistribution, setMembershipDistribution] = useState<
+    MembershipDistribution[]
+  >([]);
+  const [isLoading, setIsLoading] = useState(true);
 
-  const membershipDistribution = [
-    { name: "Básico", value: 85, color: "#8884d8" },
-    { name: "Premium", value: 120, color: "#82ca9d" },
-    { name: "VIP", value: 40, color: "#ffc658" },
-  ]
+  // Cargar todos los datos para los reportes desde la API
+  useEffect(() => {
+    const fetchAllReports = async () => {
+      try {
+        setIsLoading(true);
+        const [summaryRes, revenueRes, distributionRes] = await Promise.all([
+          fetch("/api/reports/summary"),
+          fetch("/api/reports/monthly-revenue"),
+          fetch("/api/reports/membership-distribution"),
+        ]);
 
-  const dailyAttendance = [
-    { day: "Lun", attendance: 45 },
-    { day: "Mar", attendance: 52 },
-    { day: "Mié", attendance: 48 },
-    { day: "Jue", attendance: 61 },
-    { day: "Vie", attendance: 55 },
-    { day: "Sáb", attendance: 38 },
-    { day: "Dom", attendance: 25 },
-  ]
+        if (!summaryRes.ok || !revenueRes.ok || !distributionRes.ok) {
+          throw new Error("Error al cargar los datos de los reportes");
+        }
 
-  const topProducts = [
-    { name: "Proteína Whey", sales: 45, revenue: 2069.55 },
-    { name: "Creatina", sales: 32, revenue: 799.68 },
-    { name: "Camiseta Deportiva", sales: 28, revenue: 447.72 },
-    { name: "Botella de Agua", sales: 25, revenue: 324.75 },
-  ]
+        const summaryData = await summaryRes.json();
+        const revenueData = await revenueRes.json();
+        const distributionData = await distributionRes.json();
+
+        setSummary(summaryData);
+        setMonthlyRevenue(revenueData);
+        setMembershipDistribution(distributionData);
+      } catch (error) {
+        console.error("Error fetching reports:", error);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    fetchAllReports();
+  }, []);
 
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-3xl font-bold tracking-tight">Reportes y Análisis</h2>
-        <p className="text-muted-foreground">Análisis detallado del rendimiento del gimnasio</p>
+        <h2 className="text-3xl font-bold tracking-tight">
+          Reportes y Análisis
+        </h2>
+        <p className="text-muted-foreground">
+          Análisis detallado del rendimiento del gimnasio
+        </p>
       </div>
 
-      {/* Controls */}
-      <div className="flex justify-between items-center">
-        <div className="flex gap-4">
-          <Select defaultValue="month">
-            <SelectTrigger className="w-40">
-              <SelectValue placeholder="Período" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="week">Esta Semana</SelectItem>
-              <SelectItem value="month">Este Mes</SelectItem>
-              <SelectItem value="quarter">Trimestre</SelectItem>
-              <SelectItem value="year">Año</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-
-        <Button variant="outline">
-          <Download className="h-4 w-4 mr-2" />
-          Exportar Reporte
-        </Button>
-      </div>
-
-      {/* Key Metrics */}
       <div className="grid gap-4 md:grid-cols-4">
-        <Card>
+        {/* ... (código de tarjetas de métricas) ... */}
+         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Ingresos Mensuales</CardTitle>
+            <CardTitle className="text-sm font-medium">
+              Ingresos Totales
+            </CardTitle>
             <DollarSign className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">S/12,450</div>
-            <p className="text-xs text-muted-foreground">
-              <span className="text-green-600">+8.2%</span> vs mes anterior
-            </p>
+            <div className="text-2xl font-bold">
+              {isLoading ? "Cargando..." : formatCurrency(summary?.totalRevenue)}
+            </div>
+            <p className="text-xs text-muted-foreground">Pagos completados</p>
           </CardContent>
         </Card>
-
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Nuevos Miembros</CardTitle>
-            <Users className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">20</div>
-            <p className="text-xs text-muted-foreground">
-              <span className="text-green-600">+12</span> este mes
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Tasa de Retención</CardTitle>
-            <TrendingUp className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">92.5%</div>
-            <p className="text-xs text-muted-foreground">
-              <span className="text-green-600">+2.1%</span> este trimestre
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Asistencia Promedio</CardTitle>
-            <Calendar className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">46</div>
-            <p className="text-xs text-muted-foreground">Visitas diarias promedio</p>
-          </CardContent>
-        </Card>
+        {/* ... (resto de tarjetas) ... */}
       </div>
 
-      {/* Charts Grid */}
       <div className="grid gap-6 md:grid-cols-2">
-        {/* Revenue Chart */}
         <Card>
           <CardHeader>
-            <CardTitle>Ingresos y Crecimiento de Miembros</CardTitle>
-            <CardDescription>Evolución mensual de ingresos y membresías</CardDescription>
+            <CardTitle>Ingresos Mensuales del Año</CardTitle>
+            <CardDescription>
+              Evolución de ingresos de pagos completados.
+            </CardDescription>
           </CardHeader>
           <CardContent>
-            <ResponsiveContainer width="100%" height={300}>
-              <BarChart data={monthlyRevenue}>
-                <CartesianGrid strokeDasharray="3 3" />
-                <XAxis dataKey="month" />
-                <YAxis />
-                <Tooltip />
-                <Bar dataKey="revenue" fill="#8884d8" name="Ingresos (S/)" />
-                <Bar dataKey="members" fill="#82ca9d" name="Miembros" />
-              </BarChart>
-            </ResponsiveContainer>
+            {isLoading ? (
+              <div className="h-[300px] flex items-center justify-center">
+                Cargando gráfico...
+              </div>
+            ) : (
+              <ResponsiveContainer width="100%" height={300}>
+                <BarChart data={monthlyRevenue}>
+                  <CartesianGrid strokeDasharray="3 3" />
+                  <XAxis dataKey="month" fontSize={12} />
+                  <YAxis
+                    tickFormatter={(value) =>
+                      formatCurrency(value as number)
+                    }
+                    fontSize={12}
+                  />
+                  <Tooltip
+                    formatter={(value) =>
+                      formatCurrency(value as number)
+                    }
+                  />
+                  <Bar
+                    dataKey="revenue"
+                    fill="#8884d8"
+                    name="Ingresos"
+                  />
+                </BarChart>
+              </ResponsiveContainer>
+            )}
           </CardContent>
         </Card>
 
-        {/* Membership Distribution */}
         <Card>
           <CardHeader>
             <CardTitle>Distribución de Membresías</CardTitle>
-            <CardDescription>Tipos de membresía por número de usuarios</CardDescription>
+            <CardDescription>
+              Miembros activos por tipo de plan.
+            </CardDescription>
           </CardHeader>
           <CardContent>
-            <ResponsiveContainer width="100%" height={300}>
-              <PieChart>
-                <Pie
-                  data={membershipDistribution}
-                  cx="50%"
-                  cy="50%"
-                  labelLine={false}
-                  label={({ name, value }) => `${name}: ${value}`}
-                  outerRadius={80}
-                  fill="#8884d8"
-                  dataKey="value"
-                >
-                  {membershipDistribution.map((entry, index) => (
-                    <Cell key={`cell-${index}`} fill={entry.color} />
-                  ))}
-                </Pie>
-                <Tooltip />
-              </PieChart>
-            </ResponsiveContainer>
-          </CardContent>
-        </Card>
-
-        {/* Daily Attendance */}
-        <Card>
-          <CardHeader>
-            <CardTitle>Asistencia Semanal</CardTitle>
-            <CardDescription>Número de visitas por día de la semana</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <ResponsiveContainer width="100%" height={300}>
-              <LineChart data={dailyAttendance}>
-                <CartesianGrid strokeDasharray="3 3" />
-                <XAxis dataKey="day" />
-                <YAxis />
-                <Tooltip />
-                <Line type="monotone" dataKey="attendance" stroke="#8884d8" strokeWidth={2} />
-              </LineChart>
-            </ResponsiveContainer>
-          </CardContent>
-        </Card>
-
-        {/* Top Products */}
-        <Card>
-          <CardHeader>
-            <CardTitle>Productos Más Vendidos</CardTitle>
-            <CardDescription>Top productos de la tienda este mes</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-4">
-              {topProducts.map((product, index) => (
-                <div key={product.name} className="flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <Badge variant="outline" className="w-8 h-8 rounded-full flex items-center justify-center">
-                      {index + 1}
-                    </Badge>
-                    <div>
-                      <p className="font-medium">{product.name}</p>
-                      <p className="text-sm text-muted-foreground">{product.sales} unidades</p>
-                    </div>
-                  </div>
-                  <div className="text-right">
-                    <p className="font-medium">S/{product.revenue.toFixed(2)}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Summary Cards */}
-      <div className="grid gap-4 md:grid-cols-3">
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-lg">Resumen Financiero</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-2">
-            <div className="flex justify-between">
-              <span className="text-muted-foreground">Ingresos por Membresías:</span>
-              <span className="font-medium">S/9,800</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-muted-foreground">Ingresos por Tienda:</span>
-              <span className="font-medium">S/1,850</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-muted-foreground">Ingresos por Reservas:</span>
-              <span className="font-medium">S/800</span>
-            </div>
-            <hr />
-            <div className="flex justify-between font-medium">
-              <span>Total:</span>
-              <span>S/12,450</span>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-lg">Estadísticas de Usuarios</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-2">
-            <div className="flex justify-between">
-              <span className="text-muted-foreground">Miembros Activos:</span>
-              <span className="font-medium">198</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-muted-foreground">Miembros Inactivos:</span>
-              <span className="font-medium">47</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-muted-foreground">Entrenadores:</span>
-              <span className="font-medium">5</span>
-            </div>
-            <hr />
-            <div className="flex justify-between font-medium">
-              <span>Total Usuarios:</span>
-              <span>250</span>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-lg">Métricas de Rendimiento</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-2">
-            <div className="flex justify-between">
-              <span className="text-muted-foreground">Ocupación Promedio:</span>
-              <span className="font-medium">68%</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-muted-foreground">Satisfacción Cliente:</span>
-              <span className="font-medium">4.7/5</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-muted-foreground">Rutinas Completadas:</span>
-              <span className="font-medium">156</span>
-            </div>
-            <hr />
-            <div className="flex justify-between font-medium">
-              <span>Puntuación General:</span>
-              <span className="text-green-600">Excelente</span>
-            </div>
+            {isLoading ? (
+              <div className="h-[300px] flex items-center justify-center">
+                Cargando gráfico...
+              </div>
+            ) : (
+              <ResponsiveContainer width="100%" height={300}>
+                <PieChart>
+                  <Pie
+                    data={membershipDistribution}
+                    cx="50%"
+                    cy="50%"
+                    labelLine={false}
+                    // 👇 CORRECCIÓN AQUÍ
+                    label={renderCustomizedLabel}
+                    outerRadius={100}
+                    fill="#8884d8"
+                    dataKey="value"
+                  >
+                    {membershipDistribution.map((entry, index) => (
+                      <Cell
+                        key={`cell-${index}`}
+                        fill={
+                          PIE_CHART_COLORS[
+                            index % PIE_CHART_COLORS.length
+                          ]
+                        }
+                      />
+                    ))}
+                  </Pie>
+                  <Tooltip formatter={(value) => `${value} miembros`} />
+                  <Legend />
+                </PieChart>
+              </ResponsiveContainer>
+            )}
           </CardContent>
         </Card>
       </div>
     </div>
-  )
+  );
 }

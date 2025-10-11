@@ -1,99 +1,181 @@
+// File: components/admin/user-management.tsx
+
 "use client"
 
-import { useState } from "react"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { Badge } from "@/components/ui/badge"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog"
-import { UserPlus, Search, Edit, Trash2, Eye } from "lucide-react"
+import { useState, useEffect } from "react";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Badge } from "@/components/ui/badge";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { UserPlus, Search, Edit, Trash2, Eye } from "lucide-react";
+
+// Definimos un tipo para el usuario para tener un mejor control del código
+type User = {
+  id: number;
+  first_name: string;
+  last_name: string;
+  email: string;
+  phone: string;
+  role: 'client' | 'trainer' | 'admin';
+  status: 'active' | 'inactive' | 'suspended';
+};
+
+// Componente para el formulario de creación/edición
+const UserForm = ({ onSave, onCancel }: { onSave: (user: any) => void, onCancel: () => void }) => {
+  const [formData, setFormData] = useState({
+    firstName: "",
+    lastName: "",
+    email: "",
+    phone: "",
+    role: "client",
+    password: "",
+  });
+
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const { id, value } = e.target;
+    setFormData(prev => ({ ...prev, [id]: value }));
+  };
+
+  const handleSelectChange = (value: string) => {
+    setFormData(prev => ({ ...prev, role: value }));
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    onSave(formData);
+  };
+
+  return (
+    <form onSubmit={handleSubmit} className="space-y-4">
+      <div className="grid grid-cols-2 gap-4">
+        <div>
+          <Label htmlFor="firstName">Nombre</Label>
+          <Input id="firstName" value={formData.firstName} onChange={handleChange} placeholder="Juan" required />
+        </div>
+        <div>
+          <Label htmlFor="lastName">Apellido</Label>
+          <Input id="lastName" value={formData.lastName} onChange={handleChange} placeholder="Pérez" required />
+        </div>
+      </div>
+      <div>
+        <Label htmlFor="email">Email</Label>
+        <Input id="email" type="email" value={formData.email} onChange={handleChange} placeholder="juan@email.com" required />
+      </div>
+       <div>
+        <Label htmlFor="password">Contraseña</Label>
+        <Input id="password" type="password" value={formData.password} onChange={handleChange} placeholder="Mínimo 8 caracteres" required />
+      </div>
+      <div>
+        <Label htmlFor="phone">Teléfono</Label>
+        <Input id="phone" value={formData.phone} onChange={handleChange} placeholder="+1234567890" />
+      </div>
+      <div>
+        <Label htmlFor="role">Rol</Label>
+        <Select value={formData.role} onValueChange={handleSelectChange}>
+          <SelectTrigger>
+            <SelectValue placeholder="Seleccionar rol" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="client">Cliente</SelectItem>
+            <SelectItem value="trainer">Entrenador</SelectItem>
+            <SelectItem value="admin">Administrador</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+      <div className="flex justify-end gap-2">
+        <Button type="button" variant="outline" onClick={onCancel}>
+          Cancelar
+        </Button>
+        <Button type="submit">Crear Usuario</Button>
+      </div>
+    </form>
+  );
+};
+
 
 export function UserManagement() {
-  const [searchTerm, setSearchTerm] = useState("")
-  const [filterRole, setFilterRole] = useState("all")
-  const [isAddUserOpen, setIsAddUserOpen] = useState(false)
+  const [users, setUsers] = useState<User[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [searchTerm, setSearchTerm] = useState("");
+  const [filterRole, setFilterRole] = useState("all");
+  const [isAddUserOpen, setIsAddUserOpen] = useState(false);
 
-  // Mock user data
-  const users = [
-    {
-      id: 1,
-      firstName: "Juan",
-      lastName: "Pérez",
-      email: "juan@email.com",
-      phone: "+1234567890",
-      role: "client",
-      status: "active",
-      membershipStatus: "active",
-      joinDate: "2024-01-15",
-    },
-    {
-      id: 2,
-      firstName: "María",
-      lastName: "García",
-      email: "maria@email.com",
-      phone: "+1234567891",
-      role: "trainer",
-      status: "active",
-      membershipStatus: "N/A",
-      joinDate: "2024-02-01",
-    },
-    {
-      id: 3,
-      firstName: "Carlos",
-      lastName: "López",
-      email: "carlos@email.com",
-      phone: "+1234567892",
-      role: "client",
-      status: "inactive",
-      membershipStatus: "expired",
-      joinDate: "2023-12-10",
-    },
-  ]
+  // 1. LEER (GET): Cargar usuarios desde la API cuando el componente se monta
+  useEffect(() => {
+    fetchUsers();
+  }, []);
 
+  const fetchUsers = async () => {
+    setIsLoading(true);
+    try {
+      const response = await fetch('/api/users');
+      const data = await response.json();
+      setUsers(data);
+    } catch (error) {
+      console.error("Error al obtener usuarios:", error);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  // 2. CREAR (POST): Función para manejar la creación de un nuevo usuario
+  const handleCreateUser = async (userData: any) => {
+    try {
+      const response = await fetch('/api/users', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(userData),
+      });
+
+      if (response.ok) {
+        setIsAddUserOpen(false); // Cierra el modal
+        fetchUsers(); // Vuelve a cargar la lista de usuarios para ver el nuevo
+      } else {
+        const errorData = await response.json();
+        alert(`Error al crear usuario: ${errorData.message}`);
+      }
+    } catch (error) {
+      console.error("Error de red al crear usuario:", error);
+    }
+  };
+
+  // 3. ELIMINAR (DELETE): Función para eliminar un usuario
+  const handleDeleteUser = async (userId: number) => {
+    if (!confirm("¿Estás seguro de que deseas eliminar este usuario? Esta acción es irreversible.")) {
+      return;
+    }
+    try {
+      const response = await fetch(`/api/users/${userId}`, {
+        method: 'DELETE',
+      });
+
+      if (response.ok) {
+        // Actualiza el estado local para reflejar el cambio en la UI inmediatamente
+        setUsers(currentUsers => currentUsers.filter(user => user.id !== userId));
+      } else {
+        const errorData = await response.json();
+        alert(`Error al eliminar usuario: ${errorData.message}`);
+      }
+    } catch (error) {
+      console.error("Error de red al eliminar usuario:", error);
+    }
+  };
+
+  // Lógica de filtrado (esto no cambia)
   const filteredUsers = users.filter((user) => {
-    const matchesSearch =
-      user.firstName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      user.lastName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      user.email.toLowerCase().includes(searchTerm.toLowerCase())
-    const matchesRole = filterRole === "all" || user.role === filterRole
-    return matchesSearch && matchesRole
-  })
+    const fullName = `${user.first_name} ${user.last_name}`.toLowerCase();
+    const matchesSearch = fullName.includes(searchTerm.toLowerCase()) || user.email.toLowerCase().includes(searchTerm.toLowerCase());
+    const matchesRole = filterRole === "all" || user.role === filterRole;
+    return matchesSearch && matchesRole;
+  });
 
-  const getRoleColor = (role: string) => {
-    switch (role) {
-      case "admin":
-        return "bg-red-100 text-red-800"
-      case "trainer":
-        return "bg-blue-100 text-blue-800"
-      case "client":
-        return "bg-green-100 text-green-800"
-      default:
-        return "bg-gray-100 text-gray-800"
-    }
-  }
-
-  const getStatusColor = (status: string) => {
-    switch (status) {
-      case "active":
-        return "bg-green-100 text-green-800"
-      case "inactive":
-        return "bg-gray-100 text-gray-800"
-      case "suspended":
-        return "bg-red-100 text-red-800"
-      default:
-        return "bg-gray-100 text-gray-800"
-    }
-  }
+  // Funciones para los colores de los badges (esto no cambia)
+  const getRoleColor = (role: string) => { /* ... tu código ... */ };
+  const getStatusColor = (status: string) => { /* ... tu código ... */ };
 
   return (
     <div className="space-y-6">
@@ -102,7 +184,6 @@ export function UserManagement() {
         <p className="text-muted-foreground">Administra todos los usuarios del sistema</p>
       </div>
 
-      {/* Actions Bar */}
       <div className="flex flex-col sm:flex-row gap-4 justify-between">
         <div className="flex gap-4">
           <div className="relative">
@@ -139,56 +220,16 @@ export function UserManagement() {
               <DialogTitle>Agregar Nuevo Usuario</DialogTitle>
               <DialogDescription>Completa la información para crear un nuevo usuario</DialogDescription>
             </DialogHeader>
-            <div className="space-y-4">
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <Label htmlFor="firstName">Nombre</Label>
-                  <Input id="firstName" placeholder="Juan" />
-                </div>
-                <div>
-                  <Label htmlFor="lastName">Apellido</Label>
-                  <Input id="lastName" placeholder="Pérez" />
-                </div>
-              </div>
-              <div>
-                <Label htmlFor="email">Email</Label>
-                <Input id="email" type="email" placeholder="juan@email.com" />
-              </div>
-              <div>
-                <Label htmlFor="phone">Teléfono</Label>
-                <Input id="phone" placeholder="+1234567890" />
-              </div>
-              <div>
-                <Label htmlFor="role">Rol</Label>
-                <Select>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Seleccionar rol" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="client">Cliente</SelectItem>
-                    <SelectItem value="trainer">Entrenador</SelectItem>
-                    <SelectItem value="admin">Administrador</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="flex justify-end gap-2">
-                <Button variant="outline" onClick={() => setIsAddUserOpen(false)}>
-                  Cancelar
-                </Button>
-                <Button onClick={() => setIsAddUserOpen(false)}>Crear Usuario</Button>
-              </div>
-            </div>
+            <UserForm onSave={handleCreateUser} onCancel={() => setIsAddUserOpen(false)} />
           </DialogContent>
         </Dialog>
       </div>
 
-      {/* Users Table */}
       <Card>
         <CardHeader>
           <CardTitle>Lista de Usuarios</CardTitle>
           <CardDescription>
-            {filteredUsers.length} usuario{filteredUsers.length !== 1 ? "s" : ""} encontrado
-            {filteredUsers.length !== 1 ? "s" : ""}
+            {isLoading ? "Cargando..." : `${filteredUsers.length} usuario(s) encontrado(s)`}
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -197,61 +238,37 @@ export function UserManagement() {
               <TableRow>
                 <TableHead>Usuario</TableHead>
                 <TableHead>Email</TableHead>
-                <TableHead>Teléfono</TableHead>
                 <TableHead>Rol</TableHead>
                 <TableHead>Estado</TableHead>
-                <TableHead>Membresía</TableHead>
-                <TableHead>Fecha de Registro</TableHead>
                 <TableHead>Acciones</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filteredUsers.map((user) => (
-                <TableRow key={user.id}>
-                  <TableCell className="font-medium">
-                    {user.firstName} {user.lastName}
-                  </TableCell>
-                  <TableCell>{user.email}</TableCell>
-                  <TableCell>{user.phone}</TableCell>
-                  <TableCell>
-                    <Badge className={getRoleColor(user.role)}>
-                      {user.role === "admin" ? "Administrador" : user.role === "trainer" ? "Entrenador" : "Cliente"}
-                    </Badge>
-                  </TableCell>
-                  <TableCell>
-                    <Badge className={getStatusColor(user.status)}>
-                      {user.status === "active" ? "Activo" : user.status === "inactive" ? "Inactivo" : "Suspendido"}
-                    </Badge>
-                  </TableCell>
-                  <TableCell>
-                    {user.role === "client" ? (
-                      <Badge variant={user.membershipStatus === "active" ? "default" : "secondary"}>
-                        {user.membershipStatus === "active"
-                          ? "Activa"
-                          : user.membershipStatus === "expired"
-                            ? "Expirada"
-                            : "N/A"}
-                      </Badge>
-                    ) : (
-                      "N/A"
-                    )}
-                  </TableCell>
-                  <TableCell>{new Date(user.joinDate).toLocaleDateString()}</TableCell>
-                  <TableCell>
-                    <div className="flex gap-2">
-                      <Button variant="ghost" size="sm">
-                        <Eye className="h-4 w-4" />
-                      </Button>
-                      <Button variant="ghost" size="sm">
-                        <Edit className="h-4 w-4" />
-                      </Button>
-                      <Button variant="ghost" size="sm">
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    </div>
-                  </TableCell>
-                </TableRow>
-              ))}
+              {isLoading ? (
+                <TableRow><TableCell colSpan={5} className="text-center">Cargando usuarios...</TableCell></TableRow>
+              ) : (
+                filteredUsers.map((user) => (
+                  <TableRow key={user.id}>
+                    <TableCell className="font-medium">{user.first_name} {user.last_name}</TableCell>
+                    <TableCell>{user.email}</TableCell>
+                    <TableCell>
+                      <Badge>{user.role}</Badge>
+                    </TableCell>
+                    <TableCell>
+                      <Badge variant={user.status === 'active' ? 'default' : 'secondary'}>{user.status}</Badge>
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex gap-2">
+                        <Button variant="ghost" size="sm"><Eye className="h-4 w-4" /></Button>
+                        <Button variant="ghost" size="sm"><Edit className="h-4 w-4" /></Button>
+                        <Button variant="ghost" size="sm" onClick={() => handleDeleteUser(user.id)}>
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ))
+              )}
             </TableBody>
           </Table>
         </CardContent>

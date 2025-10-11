@@ -8,13 +8,33 @@ import { Badge } from "@/components/ui/badge"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Search, ShoppingCart, Plus, Minus, Star } from "lucide-react"
 
+// 🔹 Formateador de moneda (S/ PEN)
+const formatCurrency = (value: number) =>
+  new Intl.NumberFormat("es-PE", { style: "currency", currency: "PEN" }).format(value ?? 0)
+
+type Category = "Suplementos" | "Equipos" | "Ropa" | "Accesorios"
+
+type Product = {
+  id: number
+  name: string
+  category: Category
+  price: number
+  originalPrice?: number
+  stock: number
+  rating: number
+  reviews: number
+  description: string
+  image: string
+  discount?: number
+}
+
 export function StoreClient() {
   const [searchTerm, setSearchTerm] = useState("")
-  const [filterCategory, setFilterCategory] = useState("all")
-  const [cart, setCart] = useState<{ [key: number]: number }>({})
+  const [filterCategory, setFilterCategory] = useState<string>("all")
+  const [cart, setCart] = useState<Record<number, number>>({})
 
-  // Mock products data
-  const products = [
+  // Mock products data (precios asumidos en PEN)
+  const products: Product[] = [
     {
       id: 1,
       name: "Proteína Whey Premium",
@@ -48,7 +68,7 @@ export function StoreClient() {
       rating: 4.4,
       reviews: 67,
       description: "Camiseta cómoda para entrenamientos",
-      image: "/gym-t-shirt.jpg",
+      image: "/cristo.png",
     },
     {
       id: 4,
@@ -85,7 +105,7 @@ export function StoreClient() {
     },
   ]
 
-  const categories = ["Suplementos", "Equipos", "Ropa", "Accesorios"]
+  const categories: Category[] = ["Suplementos", "Equipos", "Ropa", "Accesorios"]
 
   const filteredProducts = products.filter((product) => {
     const matchesSearch = product.name.toLowerCase().includes(searchTerm.toLowerCase())
@@ -94,34 +114,26 @@ export function StoreClient() {
   })
 
   const addToCart = (productId: number) => {
-    setCart((prev) => ({
-      ...prev,
-      [productId]: (prev[productId] || 0) + 1,
-    }))
+    setCart((prev) => ({ ...prev, [productId]: (prev[productId] || 0) + 1 }))
   }
 
   const removeFromCart = (productId: number) => {
     setCart((prev) => {
-      const newCart = { ...prev }
-      if (newCart[productId] > 1) {
-        newCart[productId]--
-      } else {
-        delete newCart[productId]
-      }
-      return newCart
+      const next = { ...prev }
+      if ((next[productId] ?? 0) > 1) next[productId] -= 1
+      else delete next[productId]
+      return next
     })
   }
 
-  const getTotalItems = () => {
-    return Object.values(cart).reduce((sum, quantity) => sum + quantity, 0)
-  }
+  const getTotalItems = () =>
+    Object.values(cart).reduce((sum, qty) => sum + qty, 0)
 
-  const getTotalPrice = () => {
-    return Object.entries(cart).reduce((sum, [productId, quantity]) => {
-      const product = products.find((p) => p.id === Number.parseInt(productId))
-      return sum + (product?.price || 0) * quantity
+  const getTotalPrice = () =>
+    Object.entries(cart).reduce((sum, [productId, qty]) => {
+      const product = products.find((p) => p.id === Number(productId))
+      return sum + (product?.price || 0) * qty
     }, 0)
-  }
 
   return (
     <div className="space-y-6">
@@ -131,10 +143,10 @@ export function StoreClient() {
       </div>
 
       {/* Search and Filters */}
-      <div className="flex flex-col sm:flex-row gap-4 justify-between">
+      <div className="flex flex-col sm:flex-row justify-between gap-4">
         <div className="flex gap-4">
           <div className="relative">
-            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4" />
+            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 transform text-muted-foreground" />
             <Input
               placeholder="Buscar productos..."
               value={searchTerm}
@@ -142,7 +154,8 @@ export function StoreClient() {
               className="pl-10 w-64"
             />
           </div>
-          <Select value={filterCategory} onValueChange={setFilterCategory}>
+
+          <Select value={filterCategory} onValueChange={(v) => setFilterCategory(v)}>
             <SelectTrigger className="w-40">
               <SelectValue placeholder="Categoría" />
             </SelectTrigger>
@@ -166,7 +179,7 @@ export function StoreClient() {
                   <ShoppingCart className="h-4 w-4" />
                   <span className="font-medium">{getTotalItems()} productos</span>
                 </div>
-                <div className="text-lg font-bold">${getTotalPrice().toFixed(2)}</div>
+                <div className="text-lg font-bold">{formatCurrency(Number(getTotalPrice().toFixed(2)))}</div>
                 <Button size="sm">Ver Carrito</Button>
               </div>
             </CardContent>
@@ -179,15 +192,20 @@ export function StoreClient() {
         {filteredProducts.map((product) => (
           <Card key={product.id} className="overflow-hidden">
             <div className="relative">
-              <img src={product.image || "/placeholder.svg"} alt={product.name} className="w-full h-48 object-cover" />
+              <img
+                src={product.image || "/placeholder.svg"}
+                alt={product.name}
+                className="w-full h-48 object-cover"
+              />
               {product.discount && (
                 <Badge className="absolute top-2 left-2 bg-red-500 text-white">-{product.discount}%</Badge>
               )}
               <Badge className="absolute top-2 right-2 bg-background/80 text-foreground">{product.category}</Badge>
             </div>
+
             <CardContent className="p-4">
               <div className="space-y-2">
-                <h3 className="font-semibold text-lg">{product.name}</h3>
+                <h3 className="text-lg font-semibold">{product.name}</h3>
                 <p className="text-sm text-muted-foreground">{product.description}</p>
 
                 <div className="flex items-center gap-2">
@@ -208,9 +226,11 @@ export function StoreClient() {
 
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <span className="text-xl font-bold">${product.price}</span>
+                    <span className="text-xl font-bold">{formatCurrency(product.price)}</span>
                     {product.originalPrice && (
-                      <span className="text-sm text-muted-foreground line-through">${product.originalPrice}</span>
+                      <span className="text-sm text-muted-foreground line-through">
+                        {formatCurrency(product.originalPrice)}
+                      </span>
                     )}
                   </div>
                   <Badge variant="outline">{product.stock} disponibles</Badge>

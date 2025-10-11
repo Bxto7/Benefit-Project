@@ -1,217 +1,138 @@
-"use client"
+"use client";
 
-import { useState } from "react"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Badge } from "@/components/ui/badge"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { Calendar, Clock, MapPin, Users, Search } from "lucide-react"
+import { useState, useEffect } from "react";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Calendar as CalendarIcon, Clock, Trash2 } from "lucide-react";
+import { Calendar } from "@/components/ui/calendar";
+
+// ✨ FUNCIÓN PARA FORMATEAR MONEDA A SOLES
+const formatCurrency = (value: number) => {
+  if (!value || value === 0) return "Gratis";
+  return new Intl.NumberFormat("es-PE", {
+    style: "currency",
+    currency: "PEN",
+  }).format(value);
+};
+
+// Definimos un tipo para la reserva que recibimos de la API
+type Booking = {
+  id: number;
+  userName: string;
+  facility: string;
+  booking_date: string; // La API la envía como string "YYYY-MM-DDTHH:mm:ss.sssZ"
+  start_time: string;
+  end_time: string;
+  status: 'confirmed' | 'cancelled' | 'completed';
+  total_cost: number;
+};
 
 export function BookingManagement() {
-  const [searchTerm, setSearchTerm] = useState("")
-  const [filterStatus, setFilterStatus] = useState("all")
-  const [filterDate, setFilterDate] = useState("today")
+  const [bookings, setBookings] = useState<Booking[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
 
-  // Mock bookings data
-  const bookings = [
-    {
-      id: 1,
-      userId: 1,
-      userName: "Juan Pérez",
-      facility: "Sala de Entrenamiento Personal",
-      date: "2024-01-15",
-      startTime: "09:00",
-      endTime: "10:00",
-      status: "confirmed",
-      cost: 40.0,
-      notes: "Entrenamiento de fuerza",
-    },
-    {
-      id: 2,
-      userId: 2,
-      userName: "María García",
-      facility: "Estudio de Clases Grupales",
-      date: "2024-01-15",
-      startTime: "18:00",
-      endTime: "19:00",
-      status: "confirmed",
-      cost: 25.0,
-      notes: "Clase de yoga",
-    },
-    {
-      id: 3,
-      userId: 3,
-      userName: "Carlos López",
-      facility: "Zona de Cardio",
-      date: "2024-01-16",
-      startTime: "07:00",
-      endTime: "08:00",
-      status: "cancelled",
-      cost: 0.0,
-      notes: "Cancelado por el cliente",
-    },
-    {
-      id: 4,
-      userId: 4,
-      userName: "Ana Martínez",
-      facility: "Gimnasio Principal",
-      date: "2024-01-16",
-      startTime: "15:00",
-      endTime: "16:30",
-      status: "completed",
-      cost: 0.0,
-      notes: "Acceso general",
-    },
-  ]
+  // 1. LEER (GET): Cargar reservas desde la API al cargar el componente
+  useEffect(() => {
+    fetchBookings();
+  }, []);
 
-  // Mock facilities data
-  const facilities = [
-    { id: 1, name: "Gimnasio Principal", capacity: 50, hourlyRate: 0.0 },
-    { id: 2, name: "Estudio de Clases Grupales", capacity: 20, hourlyRate: 25.0 },
-    { id: 3, name: "Sala de Entrenamiento Personal", capacity: 2, hourlyRate: 40.0 },
-    { id: 4, name: "Zona de Cardio", capacity: 30, hourlyRate: 0.0 },
-  ]
-
-  const filteredBookings = bookings.filter((booking) => {
-    const matchesSearch =
-      booking.userName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      booking.facility.toLowerCase().includes(searchTerm.toLowerCase())
-    const matchesStatus = filterStatus === "all" || booking.status === filterStatus
-
-    let matchesDate = true
-    if (filterDate === "today") {
-      matchesDate = booking.date === "2024-01-15" // Mock today
-    } else if (filterDate === "tomorrow") {
-      matchesDate = booking.date === "2024-01-16" // Mock tomorrow
+  const fetchBookings = async () => {
+    setIsLoading(true);
+    try {
+      const response = await fetch('/api/bookings');
+      if (!response.ok) {
+        throw new Error('Error al cargar las reservas');
+      }
+      const data = await response.json();
+      setBookings(data);
+    } catch (error) {
+      console.error("Error al obtener las reservas:", error);
+      // En caso de error, dejamos la tabla vacía
+      setBookings([]);
+    } finally {
+      setIsLoading(false);
     }
+  };
+  
+  // 2. ELIMINAR (DELETE): Función para eliminar una reserva
+  const handleDeleteBooking = async (bookingId: number) => {
+    if (!confirm("¿Estás seguro de que deseas eliminar esta reserva?")) return;
+    try {
+      const response = await fetch(`/api/bookings/${bookingId}`, { method: 'DELETE' });
+      if (response.ok) {
+        fetchBookings(); // Recargamos la lista para que desaparezca la reserva eliminada
+      } else {
+        const errorData = await response.json();
+        alert(`Error al eliminar la reserva: ${errorData.message}`);
+      }
+    } catch(error) {
+      console.error("Error de red al eliminar reserva:", error);
+      alert("Error de conexión al intentar eliminar la reserva.");
+    }
+  };
 
-    return matchesSearch && matchesStatus && matchesDate
-  })
+  // Convertimos las fechas de string a Date para que el calendario las entienda
+  const bookingDates = bookings.map(b => new Date(b.booking_date));
 
   const getStatusColor = (status: string) => {
     switch (status) {
-      case "confirmed":
-        return "bg-green-100 text-green-800"
-      case "cancelled":
-        return "bg-red-100 text-red-800"
-      case "completed":
-        return "bg-blue-100 text-blue-800"
-      default:
-        return "bg-gray-100 text-gray-800"
+      case "confirmed": return "bg-green-100 text-green-800";
+      case "cancelled": return "bg-red-100 text-red-800";
+      case "completed": return "bg-blue-100 text-blue-800";
+      default: return "bg-gray-100 text-gray-800";
     }
-  }
-
-  const todayBookings = bookings.filter((b) => b.date === "2024-01-15").length
-  const confirmedBookings = bookings.filter((b) => b.status === "confirmed").length
-  const totalRevenue = bookings
-    .filter((b) => b.status === "completed" || b.status === "confirmed")
-    .reduce((sum, b) => sum + b.cost, 0)
+  };
 
   return (
     <div className="space-y-6">
       <div>
         <h2 className="text-3xl font-bold tracking-tight">Gestión de Reservas</h2>
-        <p className="text-muted-foreground">Administra las reservas de instalaciones</p>
+        <p className="text-muted-foreground">Administra las reservas de instalaciones y clases</p>
       </div>
 
-      {/* Booking Stats */}
-      <div className="grid gap-4 md:grid-cols-4">
+      <div className="grid gap-6 md:grid-cols-2">
         <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Reservas Hoy</CardTitle>
-            <Calendar className="h-4 w-4 text-muted-foreground" />
+          <CardHeader>
+            <CardTitle>Calendario de Reservas</CardTitle>
+            <CardDescription>Días con actividades programadas.</CardDescription>
           </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{todayBookings}</div>
-            <p className="text-xs text-muted-foreground">Instalaciones reservadas</p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Confirmadas</CardTitle>
-            <Clock className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{confirmedBookings}</div>
-            <p className="text-xs text-muted-foreground">Reservas activas</p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Ingresos por Reservas</CardTitle>
-            <MapPin className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">${totalRevenue.toFixed(2)}</div>
-            <p className="text-xs text-muted-foreground">Este período</p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Instalaciones</CardTitle>
-            <Users className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{facilities.length}</div>
-            <p className="text-xs text-muted-foreground">Disponibles para reserva</p>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Actions Bar */}
-      <div className="flex flex-col sm:flex-row gap-4 justify-between">
-        <div className="flex gap-4">
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4" />
-            <Input
-              placeholder="Buscar reservas..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="pl-10 w-64"
+          <CardContent className="flex justify-center">
+            <Calendar
+              mode="multiple"
+              selected={bookingDates}
+              className="rounded-md border"
             />
-          </div>
-          <Select value={filterStatus} onValueChange={setFilterStatus}>
-            <SelectTrigger className="w-40">
-              <SelectValue placeholder="Estado" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Todos</SelectItem>
-              <SelectItem value="confirmed">Confirmadas</SelectItem>
-              <SelectItem value="cancelled">Canceladas</SelectItem>
-              <SelectItem value="completed">Completadas</SelectItem>
-            </SelectContent>
-          </Select>
-          <Select value={filterDate} onValueChange={setFilterDate}>
-            <SelectTrigger className="w-40">
-              <SelectValue placeholder="Fecha" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Todas</SelectItem>
-              <SelectItem value="today">Hoy</SelectItem>
-              <SelectItem value="tomorrow">Mañana</SelectItem>
-              <SelectItem value="week">Esta Semana</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-
-        <Button>
-          <Calendar className="h-4 w-4 mr-2" />
-          Nueva Reserva
-        </Button>
+          </CardContent>
+        </Card>
+        
+        <Card>
+            <CardHeader>
+                <CardTitle>Estadísticas Rápidas</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+                <div className="flex justify-between">
+                    <span className="text-muted-foreground">Reservas Totales</span>
+                    <span className="font-bold">{bookings.length}</span>
+                </div>
+                <div className="flex justify-between">
+                    <span className="text-muted-foreground">Reservas Confirmadas</span>
+                    <span className="font-bold">{bookings.filter(b => b.status === 'confirmed').length}</span>
+                </div>
+                <div className="flex justify-between">
+                    <span className="text-muted-foreground">Ingresos por Reservas</span>
+                    <span className="font-bold">{formatCurrency(bookings.reduce((acc, b) => acc + (b.total_cost || 0), 0))}</span>
+                </div>
+            </CardContent>
+        </Card>
       </div>
 
-      {/* Bookings Table */}
       <Card>
         <CardHeader>
-          <CardTitle>Lista de Reservas</CardTitle>
+          <CardTitle>Lista de Todas las Reservas</CardTitle>
           <CardDescription>
-            {filteredBookings.length} reserva{filteredBookings.length !== 1 ? "s" : ""} encontrada
-            {filteredBookings.length !== 1 ? "s" : ""}
+            {isLoading ? "Cargando reservas..." : `Total de ${bookings.length} reservas.`}
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -224,82 +145,40 @@ export function BookingManagement() {
                 <TableHead>Horario</TableHead>
                 <TableHead>Costo</TableHead>
                 <TableHead>Estado</TableHead>
-                <TableHead>Notas</TableHead>
-                <TableHead>Acciones</TableHead>
+                <TableHead className="text-right">Acciones</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filteredBookings.map((booking) => (
-                <TableRow key={booking.id}>
-                  <TableCell className="font-medium">{booking.userName}</TableCell>
-                  <TableCell>{booking.facility}</TableCell>
-                  <TableCell>{new Date(booking.date).toLocaleDateString()}</TableCell>
-                  <TableCell>
-                    <div className="flex items-center gap-1">
-                      <Clock className="h-4 w-4 text-muted-foreground" />
-                      {booking.startTime} - {booking.endTime}
-                    </div>
-                  </TableCell>
-                  <TableCell className="font-medium">
-                    {booking.cost > 0 ? `$${booking.cost.toFixed(2)}` : "Gratis"}
-                  </TableCell>
-                  <TableCell>
-                    <Badge className={getStatusColor(booking.status)}>
-                      {booking.status === "confirmed"
-                        ? "Confirmada"
-                        : booking.status === "cancelled"
-                          ? "Cancelada"
-                          : "Completada"}
-                    </Badge>
-                  </TableCell>
-                  <TableCell className="max-w-xs truncate">{booking.notes}</TableCell>
-                  <TableCell>
-                    <div className="flex gap-2">
-                      <Button variant="ghost" size="sm">
-                        Ver
+              {isLoading ? (
+                <TableRow><TableCell colSpan={7} className="text-center h-24">Cargando datos...</TableCell></TableRow>
+              ) : bookings.length === 0 ? (
+                <TableRow><TableCell colSpan={7} className="text-center h-24">No hay reservas para mostrar.</TableCell></TableRow>
+              ) : (
+                bookings.map((booking) => (
+                  <TableRow key={booking.id}>
+                    <TableCell className="font-medium">{booking.userName}</TableCell>
+                    <TableCell>{booking.facility}</TableCell>
+                    <TableCell>{new Date(booking.booking_date).toLocaleDateString()}</TableCell>
+                    <TableCell>
+                      {booking.start_time.substring(0, 5)} - {booking.end_time.substring(0, 5)}
+                    </TableCell>
+                    <TableCell>{formatCurrency(booking.total_cost)}</TableCell>
+                    <TableCell>
+                      <Badge className={getStatusColor(booking.status)}>{booking.status}</Badge>
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <Button variant="ghost" size="icon" onClick={() => handleDeleteBooking(booking.id)}>
+                        <Trash2 className="h-4 w-4" />
+                        <span className="sr-only">Eliminar</span>
                       </Button>
-                      {booking.status === "confirmed" && (
-                        <Button variant="ghost" size="sm">
-                          Cancelar
-                        </Button>
-                      )}
-                    </div>
-                  </TableCell>
-                </TableRow>
-              ))}
+                    </TableCell>
+                  </TableRow>
+                ))
+              )}
             </TableBody>
           </Table>
         </CardContent>
       </Card>
-
-      {/* Facilities Overview */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Instalaciones Disponibles</CardTitle>
-          <CardDescription>Resumen de las instalaciones y sus tarifas</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="grid gap-4 md:grid-cols-2">
-            {facilities.map((facility) => (
-              <Card key={facility.id}>
-                <CardContent className="p-4">
-                  <div className="flex justify-between items-start">
-                    <div>
-                      <h4 className="font-medium">{facility.name}</h4>
-                      <p className="text-sm text-muted-foreground">Capacidad: {facility.capacity} personas</p>
-                    </div>
-                    <div className="text-right">
-                      <p className="font-medium">
-                        {facility.hourlyRate > 0 ? `$${facility.hourlyRate}/hora` : "Gratis"}
-                      </p>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
-        </CardContent>
-      </Card>
     </div>
-  )
+  );
 }

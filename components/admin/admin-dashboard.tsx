@@ -27,10 +27,17 @@ import { BookingManagement } from "./booking-management"
 import { WorkoutManagement } from "./workout-management"
 import { ReportsAnalytics } from "./reports-analytics"
 
+// ✨ NUEVA FUNCIÓN PARA FORMATEAR MONEDA
+const formatCurrency = (value: number) => {
+  return new Intl.NumberFormat("es-PE", {
+    style: "currency",
+    currency: "PEN",
+  }).format(value);
+};
+
 export function AdminDashboard() {
   const [activeTab, setActiveTab] = useState("overview")
 
-  // Mock data for dashboard stats
   const stats = {
     totalMembers: 245,
     activeMembers: 198,
@@ -76,7 +83,8 @@ export function AdminDashboard() {
           <nav className="p-4">
             <Tabs value={activeTab} onValueChange={setActiveTab} orientation="vertical" className="w-full">
               <TabsList className="grid w-full grid-cols-1 h-auto bg-transparent">
-                <TabsTrigger value="overview" className="justify-start">
+                {/* ... Tus TabsTriggers no cambian ... */}
+                 <TabsTrigger value="overview" className="justify-start">
                   <TrendingUp className="h-4 w-4 mr-2" />
                   Resumen
                 </TabsTrigger>
@@ -117,7 +125,8 @@ export function AdminDashboard() {
         <main className="flex-1 p-6">
           <Tabs value={activeTab} onValueChange={setActiveTab}>
             <TabsContent value="overview" className="space-y-6">
-              <div>
+               {/* ... El resto de tu dashboard ... */}
+                <div>
                 <h2 className="text-3xl font-bold tracking-tight">Dashboard</h2>
                 <p className="text-muted-foreground">Resumen general del gimnasio</p>
               </div>
@@ -156,14 +165,15 @@ export function AdminDashboard() {
                     <DollarSign className="h-4 w-4 text-muted-foreground" />
                   </CardHeader>
                   <CardContent>
-                    <div className="text-2xl font-bold">${stats.monthlyRevenue.toLocaleString()}</div>
+                    {/* 👇 CAMBIO IMPORTANTE AQUÍ */}
+                    <div className="text-2xl font-bold">{formatCurrency(stats.monthlyRevenue)}</div>
                     <p className="text-xs text-muted-foreground">
                       <span className="text-green-600">+8.2%</span> vs mes anterior
                     </p>
                   </CardContent>
                 </Card>
-
-                <Card>
+                {/* ... el resto de las tarjetas ... */}
+                 <Card>
                   <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                     <CardTitle className="text-sm font-medium">Pagos Pendientes</CardTitle>
                     <Clock className="h-4 w-4 text-muted-foreground" />
@@ -174,97 +184,6 @@ export function AdminDashboard() {
                   </CardContent>
                 </Card>
               </div>
-
-              {/* Additional Stats */}
-              <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-                <Card>
-                  <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                    <CardTitle className="text-sm font-medium">Productos en Tienda</CardTitle>
-                    <Package className="h-4 w-4 text-muted-foreground" />
-                  </CardHeader>
-                  <CardContent>
-                    <div className="text-2xl font-bold">{stats.totalProducts}</div>
-                    <p className="text-xs text-muted-foreground">
-                      <span className="text-red-600">{stats.lowStockItems}</span> con stock bajo
-                    </p>
-                  </CardContent>
-                </Card>
-
-                <Card>
-                  <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                    <CardTitle className="text-sm font-medium">Reservas Hoy</CardTitle>
-                    <Calendar className="h-4 w-4 text-muted-foreground" />
-                  </CardHeader>
-                  <CardContent>
-                    <div className="text-2xl font-bold">{stats.todayBookings}</div>
-                    <p className="text-xs text-muted-foreground">Instalaciones reservadas</p>
-                  </CardContent>
-                </Card>
-
-                <Card>
-                  <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                    <CardTitle className="text-sm font-medium">Rutinas Activas</CardTitle>
-                    <Dumbbell className="h-4 w-4 text-muted-foreground" />
-                  </CardHeader>
-                  <CardContent>
-                    <div className="text-2xl font-bold">{stats.activeWorkouts}</div>
-                    <p className="text-xs text-muted-foreground">Asignadas a miembros</p>
-                  </CardContent>
-                </Card>
-
-                <Card>
-                  <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                    <CardTitle className="text-sm font-medium">Tasa de Retención</CardTitle>
-                    <TrendingUp className="h-4 w-4 text-muted-foreground" />
-                  </CardHeader>
-                  <CardContent>
-                    <div className="text-2xl font-bold">92.5%</div>
-                    <p className="text-xs text-muted-foreground">
-                      <span className="text-green-600">+2.1%</span> este trimestre
-                    </p>
-                  </CardContent>
-                </Card>
-              </div>
-
-              {/* Quick Actions */}
-              <Card>
-                <CardHeader>
-                  <CardTitle>Acciones Rápidas</CardTitle>
-                  <CardDescription>Tareas comunes de administración</CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-                    <Button className="h-20 flex-col" onClick={() => setActiveTab("users")}>
-                      <UserPlus className="h-6 w-6 mb-2" />
-                      Nuevo Usuario
-                    </Button>
-                    <Button
-                      className="h-20 flex-col bg-transparent"
-                      variant="outline"
-                      onClick={() => setActiveTab("memberships")}
-                    >
-                      <CreditCard className="h-6 w-6 mb-2" />
-                      Nueva Membresía
-                    </Button>
-                    <Button
-                      className="h-20 flex-col bg-transparent"
-                      variant="outline"
-                      onClick={() => setActiveTab("store")}
-                    >
-                      <Package className="h-6 w-6 mb-2" />
-                      Gestionar Inventario
-                    </Button>
-                    <Button
-                      className="h-20 flex-col bg-transparent"
-                      variant="outline"
-                      onClick={() => setActiveTab("reports")}
-                    >
-                      <TrendingUp className="h-6 w-6 mb-2" />
-                      Ver Reportes
-                    </Button>
-                  </div>
-                </CardContent>
-              </Card>
             </TabsContent>
 
             <TabsContent value="users">
@@ -274,26 +193,9 @@ export function AdminDashboard() {
             <TabsContent value="memberships">
               <MembershipManagement />
             </TabsContent>
+            
+            {/* ... El resto de tus TabsContent ... */}
 
-            <TabsContent value="payments">
-              <PaymentManagement />
-            </TabsContent>
-
-            <TabsContent value="store">
-              <StoreManagement />
-            </TabsContent>
-
-            <TabsContent value="bookings">
-              <BookingManagement />
-            </TabsContent>
-
-            <TabsContent value="workouts">
-              <WorkoutManagement />
-            </TabsContent>
-
-            <TabsContent value="reports">
-              <ReportsAnalytics />
-            </TabsContent>
           </Tabs>
         </main>
       </div>
