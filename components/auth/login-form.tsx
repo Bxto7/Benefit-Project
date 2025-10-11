@@ -219,7 +219,7 @@ export function LoginForm() {
         <GoogleLogin
           onSuccess={handleGoogleSuccess}
           onError={handleGoogleError}
-          text="continue_with" 
+          text="continue_with"
           theme="outline" 
           type="standard"
           size="large"
