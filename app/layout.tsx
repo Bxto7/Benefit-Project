@@ -5,6 +5,10 @@ import type { Metadata } from "next"
 import { Inter } from "next/font/google"
 import "./globals.css"
 
+// <-- 1. IMPORTAR COMPONENTES CLAVE -->
+import { ThemeProvider } from "@/components/theme-provider"
+import { Toaster } from "@/components/ui/toaster"
+
 const inter = Inter({ subsets: ["latin"] })
 
 export const metadata: Metadata = {
@@ -19,8 +23,18 @@ export default function RootLayout({
   children: React.ReactNode
 }) {
   return (
-    <html lang="es" className={`${inter.className} antialiased`}>
-      <body className="min-h-screen bg-background">{children}</body>
+    <html lang="es" className={`${inter.className} antialiased`} suppressHydrationWarning>
+      <body className="min-h-screen bg-background">
+        
+        <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
+            
+            {children}
+            
+            <Toaster /> 
+            
+        </ThemeProvider>
+        
+      </body>
     </html>
   )
 }

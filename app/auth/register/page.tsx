@@ -29,15 +29,6 @@ export default function RegisterPage() {
               <RegisterForm />
             </CardContent>
           </Card>
-          
-          <div className="mt-4 text-center text-sm">
-            <p className="text-muted-foreground">
-                ¿Ya tienes una cuenta?{" "}
-                <Link href="/auth/login" className="text-primary hover:underline font-medium">
-                    Inicia sesión aquí
-                </Link>
-            </p>
-          </div>
         </div>
       </div>
     </GoogleOAuthProvider>

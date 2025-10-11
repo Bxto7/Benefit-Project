@@ -4,15 +4,15 @@ import type React from "react"
 
 import { useState } from "react"
 import { useRouter } from "next/navigation"
+import Link from "next/link";
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Eye, EyeOff, Loader2 } from "lucide-react"
 
-// <-- NUEVAS IMPORTACIONES CLAVE -->
 import { GoogleLogin, CredentialResponse } from '@react-oauth/google';
-import { useToast } from "@/hooks/use-toast"; // Hook para mostrar notificaciones
+import { useToast } from "@/hooks/use-toast"; 
 
 
 export function LoginForm() {
@@ -23,7 +23,6 @@ export function LoginForm() {
   const [error, setError] = useState("")
   const router = useRouter()
   
-  // <-- INICIALIZAR TOAST -->
   const { toast } = useToast(); 
 
   // <-- FUNCIÓN DE GOOGLE SIGN-IN -->
@@ -32,10 +31,7 @@ export function LoginForm() {
     setError("");
 
     try {
-      // 1. Obtener el token de Google
       const googleIdToken = credentialResponse.credential;
-
-      // 2. Enviar el token a la API para verificación/registro
       const response = await fetch("/api/auth/google-register", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -46,42 +42,42 @@ export function LoginForm() {
 
       if (response.ok) {
         
-        // LÓGICA DE TOAST CONDICIONAL FINAL
+        // 1. Definir los mensajes para el Toast (se enviarán por URL)
+        let toastTitle: string;
+        let toastDescription: string;
+        
         if (data.isNewUser) {
-            // 1. Mensaje para un REGISTRO INESPERADO (nueva cuenta)
-            toast({
-                title: "¡Bienvenido a BENEFIT! 🎉",
-                description: `Hemos creado tu cuenta usando tu perfil de Google. Redirigiendo...`,
-                duration: 5000,
-            });
+            toastTitle = "¡Bienvenido a BENEFIT! 🎉";
+            toastDescription = `Hemos creado tu cuenta usando tu perfil de Google.`;
         } else {
-            // 2. Mensaje para un LOGIN ESPERADO (cuenta existente)
-            toast({
-                title: "Inicio de Sesión Exitoso",
-                description: `Bienvenido de vuelta, ${data.user.first_name || data.user.email}.`,
-                duration: 3000,
-            });
+            toastTitle = "Inicio de Sesión Exitoso";
+            toastDescription = `Bienvenido de vuelta, ${data.user.first_name || data.user.email}.`;
         }
-        // FIN LÓGICA DE TOAST
-
-        // Guardar datos y redirigir
+        
+        // 2. Guardar datos
         localStorage.setItem("user", JSON.stringify(data.user));
         localStorage.setItem("token", data.token);
 
-        // Redireccionar basado en el rol
+        // 3. Definir la ruta base
+        let dashboardPath: string;
         switch (data.user.role) {
           case "admin":
-            router.push("/admin/dashboard");
+            dashboardPath = "/admin/dashboard";
             break;
           case "trainer":
-            router.push("/trainer/dashboard");
+            dashboardPath = "/trainer/dashboard";
             break;
           case "client":
-            router.push("/client/dashboard");
-            break;
           default:
-            router.push("/client/dashboard");
+            dashboardPath = "/client/dashboard";
         }
+        
+        // 4. Redirigir con los parámetros codificados (para que el Dashboard muestre el toast)
+        const encodedTitle = encodeURIComponent(toastTitle);
+        const encodedDescription = encodeURIComponent(toastDescription);
+        
+        router.push(`${dashboardPath}?toastTitle=${encodedTitle}&toastDescription=${encodedDescription}`);
+
       } else {
         setError(data.message || "Error al autenticar con Google.");
       }
@@ -114,24 +110,35 @@ export function LoginForm() {
       const data = await response.json()
 
       if (response.ok) {
-        // Store user data and redirect based on role
+        
+        // 1. Definir el mensaje
+        const toastTitle = "Inicio de Sesión Exitoso";
+        const toastDescription = `Bienvenido de vuelta, ${data.user.first_name || data.user.email}.`;
+        
+        // 2. Guardar datos
         localStorage.setItem("user", JSON.stringify(data.user))
         localStorage.setItem("token", data.token)
 
-        // Redirect based on user role
+        // 3. Definir la ruta base
+        let dashboardPath: string;
         switch (data.user.role) {
           case "admin":
-            router.push("/admin/dashboard")
-            break
+            dashboardPath = "/admin/dashboard";
+            break;
           case "trainer":
-            router.push("/trainer/dashboard")
-            break
+            dashboardPath = "/trainer/dashboard";
+            break;
           case "client":
-            router.push("/client/dashboard")
-            break
           default:
-            router.push("/client/dashboard")
+            dashboardPath = "/client/dashboard";
         }
+        
+        // 4. Redirigir **con los parámetros codificados**.
+        const encodedTitle = encodeURIComponent(toastTitle);
+        const encodedDescription = encodeURIComponent(toastDescription);
+        
+        router.push(`${dashboardPath}?toastTitle=${encodedTitle}&toastDescription=${encodedDescription}`);
+        
       } else {
         setError(data.message || "Error al iniciar sesión")
       }
@@ -150,6 +157,7 @@ export function LoginForm() {
         </Alert>
       )}
 
+      {/* 1. CAMPOS DE LOGIN MANUAL */}
       <div className="space-y-2">
         <Label htmlFor="email">Email</Label>
         <Input
@@ -199,12 +207,28 @@ export function LoginForm() {
         )}
       </Button>
 
+      {/* 2. SEPARADOR */}
+      <div className="my-4 flex items-center">
+          <hr className="flex-grow border-t border-border" />
+          <span className="mx-4 text-sm text-muted-foreground">O</span>
+          <hr className="flex-grow border-t border-border" />
+      </div>
+      
+      {/* 3. BOTÓN DE GOOGLE */}
+      <div className="w-full pt-2 flex justify-center">
+        <GoogleLogin
+          onSuccess={handleGoogleSuccess}
+          onError={handleGoogleError}
+          text="continue_with" 
+          theme="outline" 
+          type="standard"
+          size="large"
+          locale="es" 
+        />
+      </div>
       <div className="text-center text-sm text-muted-foreground">
-        <p>Usuarios de prueba:</p>
-        <p>Admin: admin@benefit.com / admin123</p>
-        <p>Alex: alex.cueva@email.com / alex123</p>
-        <p>Carlos: carlos.tovar@email.com / carlos123</p>
-        <p>William: william.rojas@email.com / william123</p>
+        <p>¿No tienes una cuenta?{" "}
+        <Link href="/auth/register" className="text-primary hover:underline font-medium">Regístrate aquí</Link></p>
       </div>
     </form>
   )

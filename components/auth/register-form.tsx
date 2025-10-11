@@ -4,13 +4,14 @@
 
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link"; // <-- ¡NUEVA IMPORTACIÓN REQUERIDA!
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Loader2 } from "lucide-react";
 import { GoogleLogin, CredentialResponse } from '@react-oauth/google';
-import { useToast } from "@/hooks/use-toast"; // <-- Importar el hook
+import { useToast } from "@/hooks/use-toast";
 
 export function RegisterForm() {
   const [formData, setFormData] = useState({
@@ -22,7 +23,7 @@ export function RegisterForm() {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState("");
   const router = useRouter();
-  const { toast } = useToast(); // <-- Inicializar el toast
+  const { toast } = useToast();
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setFormData({ ...formData, [e.target.id]: e.target.value });
@@ -117,6 +118,7 @@ export function RegisterForm() {
   };
 
   return (
+    // <--- NOTA: El formulario ahora usa una clase con espaciado vertical mayor para separar el enlace del botón de registrarse -->
     <form onSubmit={handleManualSubmit} className="space-y-4">
       {error && (
         <Alert variant="destructive">
@@ -137,7 +139,7 @@ export function RegisterForm() {
         />
       </div>
       
-      {/* Separador "O" (Reemplaza "Registro Manual") */}
+      {/* Separador "O" */}
       <div className="my-4 flex items-center">
           <hr className="flex-grow border-t border-border" />
           <span className="mx-4 text-sm text-muted-foreground">O</span>
@@ -166,7 +168,8 @@ export function RegisterForm() {
         <Input id="password" type="password" value={formData.password} onChange={handleChange} required />
       </div>
 
-      <Button type="submit" className="w-full" disabled={isLoading}>
+      {/* Botón de Registrarse */}
+      <Button type="submit" className="w-full mb-3" disabled={isLoading}> {/* Añadido margin-bottom para separador visual */}
         {isLoading ? (
           <>
             <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -176,6 +179,11 @@ export function RegisterForm() {
           "Registrarse"
         )}
       </Button>
+      <div className="text-center text-sm text-muted-foreground pt-1">
+        <p>¿Ya tienes una cuenta?{" "}
+        <Link href="/auth/login" className="text-primary hover:underline font-medium">Inicia sesión aquí</Link></p>
+      </div>
+      
     </form>
   );
 }
