@@ -1,223 +1,122 @@
-"use client"
+"use client";
 
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
-import { Progress } from "@/components/ui/progress"
-import { Separator } from "@/components/ui/separator"
-import { CreditCard, CheckCircle, Star, Download, RefreshCw } from "lucide-react"
+import { useState, useEffect } from "react";
+import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 
-export function MyMembership() {
-  // Mock membership data
-  const membership = {
-    plan: "Premium",
-    status: "active",
-    startDate: "2024-01-15",
-    endDate: "2024-06-15",
-    price: 59.99,
-    daysLeft: 142,
-    features: [
-      "Acceso completo al gimnasio",
-      "Vestuarios y duchas",
-      "2 sesiones de entrenamiento personal",
-      "Todas las clases grupales",
-      "Consulta nutricional mensual",
-      "Descuentos en tienda",
-    ],
-    paymentHistory: [
-      { date: "2024-01-15", amount: 59.99, status: "paid", method: "Tarjeta" },
-      { date: "2023-12-15", amount: 59.99, status: "paid", method: "Tarjeta" },
-      { date: "2023-11-15", amount: 59.99, status: "paid", method: "Efectivo" },
-    ],
+// ✨ FUNCIÓN PARA FORMATEAR MONEDA
+const formatCurrency = (value: number) => new Intl.NumberFormat("es-PE", { style: "currency", currency: "PEN" }).format(value);
+
+// Componente para mostrar un solo plan disponible para la compra
+const PlanCard = ({ plan, userId, onSubscribe }: { plan: any, userId: number, onSubscribe: () => void }) => {
+    const handleSubscribe = async () => {
+        if (!confirm(`¿Confirmas la suscripción al ${plan.name} por ${formatCurrency(plan.price)}?`)) return;
+        
+        try {
+            const response = await fetch('/api/client/subscribe', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ userId, planId: plan.id }),
+            });
+            if (response.ok) {
+                alert("¡Suscripción exitosa!");
+                onSubscribe(); // Llama a la función para refrescar los datos del dashboard
+            } else {
+                throw new Error("No se pudo completar la suscripción.");
+            }
+        } catch (error) {
+            console.error(error);
+            alert("Ocurrió un error al intentar suscribirte.");
+        }
+    };
+
+    return (
+        <Card>
+            <CardHeader><CardTitle>{plan.name}</CardTitle><CardDescription>{formatCurrency(plan.price)}/mes</CardDescription></CardHeader>
+            <CardContent className="space-y-4">
+                <ul className="space-y-2 text-sm text-muted-foreground">
+                    {JSON.parse(plan.features || '[]').map((feature: string, index: number) => <li key={index}>• {feature}</li>)}
+                </ul>
+                <Button className="w-full" onClick={handleSubscribe}>Suscribirse</Button>
+            </CardContent>
+        </Card>
+    );
+};
+
+
+export function MyMembership({ userId, currentMembership, onMembershipChange }: { userId: number, currentMembership: any, onMembershipChange: () => void }) {
+  const [availablePlans, setAvailablePlans] = useState([]);
+
+  useEffect(() => {
+    // Si el usuario no tiene membresía, cargamos los planes disponibles para comprar
+    if (!currentMembership) {
+      const fetchAvailablePlans = async () => {
+        try {
+          const response = await fetch('/api/memberships'); // Reutilizamos la API del admin
+          const data = await response.json();
+          setAvailablePlans(data);
+        } catch (error) {
+          console.error("Error al cargar los planes:", error);
+        }
+      };
+      fetchAvailablePlans();
+    }
+  }, [currentMembership]);
+
+  // Si el usuario NO tiene una membresía, mostramos los planes para comprar
+  if (!currentMembership) {
+    return (
+      <div className="space-y-6">
+        <div>
+          <h2 className="text-3xl font-bold tracking-tight">Elige tu Plan</h2>
+          <p className="text-muted-foreground">No tienes una membresía activa. ¡Suscríbete a uno de nuestros planes para empezar!</p>
+        </div>
+        <div className="grid gap-6 md:grid-cols-3">
+          {availablePlans.map((plan: any) => (
+            <PlanCard key={plan.id} plan={plan} userId={userId} onSubscribe={onMembershipChange} />
+          ))}
+        </div>
+      </div>
+    );
   }
 
-  const progressPercentage = ((365 - membership.daysLeft) / 365) * 100
-
+  // Si el usuario SÍ tiene una membresía, mostramos los detalles
   return (
     <div className="space-y-6">
       <div>
         <h2 className="text-3xl font-bold tracking-tight">Mi Membresía</h2>
-        <p className="text-muted-foreground">Información detallada de tu plan y beneficios</p>
+        <p className="text-muted-foreground">Información detallada de tu plan y beneficios.</p>
       </div>
-
-      {/* Current Membership Status */}
       <Card>
         <CardHeader>
-          <div className="flex items-center justify-between">
-            <div>
-              <CardTitle className="text-2xl">Plan {membership.plan}</CardTitle>
-              <CardDescription>Tu membresía actual</CardDescription>
-            </div>
-            <Badge className="bg-green-100 text-green-800 text-lg px-3 py-1">
-              <CheckCircle className="h-4 w-4 mr-1" />
-              Activa
-            </Badge>
+          <div className="flex justify-between items-center">
+            <CardTitle className="text-2xl">Plan {currentMembership.planName}</CardTitle>
+            <Badge className="bg-green-100 text-green-800">Activa</Badge>
           </div>
-        </CardHeader>
-        <CardContent className="space-y-6">
-          <div className="grid gap-4 md:grid-cols-3">
-            <div className="text-center">
-              <p className="text-2xl font-bold">S/{membership.price}</p>
-              <p className="text-sm text-muted-foreground">por mes</p>
-            </div>
-            <div className="text-center">
-              <p className="text-2xl font-bold">{membership.daysLeft}</p>
-              <p className="text-sm text-muted-foreground">días restantes</p>
-            </div>
-            <div className="text-center">
-              <p className="text-2xl font-bold">
-                {new Date(membership.endDate).toLocaleDateString("es-ES", { day: "2-digit", month: "short" })}
-              </p>
-              <p className="text-sm text-muted-foreground">fecha de vencimiento</p>
-            </div>
-          </div>
-
-          <div className="space-y-2">
-            <div className="flex justify-between text-sm">
-              <span>Progreso del período</span>
-              <span>{Math.round(progressPercentage)}% completado</span>
-            </div>
-            <Progress value={progressPercentage} className="h-3" />
-            <div className="flex justify-between text-xs text-muted-foreground">
-              <span>{new Date(membership.startDate).toLocaleDateString()}</span>
-              <span>{new Date(membership.endDate).toLocaleDateString()}</span>
-            </div>
-          </div>
-
-          <div className="flex gap-4">
-            <Button>
-              <RefreshCw className="h-4 w-4 mr-2" />
-              Renovar Membresía
-            </Button>
-            <Button variant="outline">
-              <Star className="h-4 w-4 mr-2" />
-              Mejorar Plan
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Membership Features */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Beneficios Incluidos</CardTitle>
-          <CardDescription>Todo lo que incluye tu plan Premium</CardDescription>
+          <CardDescription>Vence el {new Date(currentMembership.end_date).toLocaleDateString()}</CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="grid gap-3 md:grid-cols-2">
-            {membership.features.map((feature, index) => (
-              <div key={index} className="flex items-center gap-3">
-                <CheckCircle className="h-5 w-5 text-green-600 flex-shrink-0" />
-                <span>{feature}</span>
-              </div>
-            ))}
-          </div>
+          <p className="text-3xl font-bold mb-4">{formatCurrency(currentMembership.price)}<span className="text-sm font-normal text-muted-foreground">/mes</span></p>
+          <h4 className="font-semibold mb-2">Beneficios Incluidos:</h4>
+          <ul className="space-y-2 text-sm text-muted-foreground">
+            {currentMembership.features.map((feature: string, index: number) => <li key={index}>• {feature}</li>)}
+          </ul>
         </CardContent>
       </Card>
-
-      {/* Payment History */}
-      <Card>
-        <CardHeader>
-          <div className="flex items-center justify-between">
-            <div>
-              <CardTitle>Historial de Pagos</CardTitle>
-              <CardDescription>Tus últimos pagos de membresía</CardDescription>
-            </div>
-            <Button variant="outline" size="sm">
-              <Download className="h-4 w-4 mr-2" />
-              Descargar Recibo
-            </Button>
-          </div>
-        </CardHeader>
-        <CardContent>
-          <div className="space-y-4">
-            {membership.paymentHistory.map((payment, index) => (
-              <div key={index}>
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <CreditCard className="h-5 w-5 text-muted-foreground" />
-                    <div>
-                      <p className="font-medium">S/{payment.amount}</p>
-                      <p className="text-sm text-muted-foreground">
-                        {new Date(payment.date).toLocaleDateString()} • {payment.method}
-                      </p>
-                    </div>
-                  </div>
-                  <Badge className="bg-green-100 text-green-800">Pagado</Badge>
+       <Card>
+            <CardHeader>
+                <CardTitle>Cambiar de Plan</CardTitle>
+                <CardDescription>¿Buscas más beneficios? Explora otros planes.</CardDescription>
+            </CardHeader>
+            <CardContent>
+                 <div className="grid gap-6 md:grid-cols-3">
+                    {availablePlans.map((plan: any) => (
+                        <PlanCard key={plan.id} plan={plan} userId={userId} onSubscribe={onMembershipChange} />
+                    ))}
                 </div>
-                {index < membership.paymentHistory.length - 1 && <Separator className="mt-4" />}
-              </div>
-            ))}
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Upgrade Options */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Planes Disponibles</CardTitle>
-          <CardDescription>Compara y mejora tu membresía</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="grid gap-4 md:grid-cols-3">
-            <Card className="border-2">
-              <CardHeader>
-                <CardTitle className="text-lg">Básico</CardTitle>
-                <CardDescription>S/89.99/mes</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <ul className="space-y-2 text-sm">
-                  <li>• Acceso al gimnasio</li>
-                  <li>• Vestuarios</li>
-                  <li>• Soporte básico</li>
-                </ul>
-                <Button variant="outline" className="w-full mt-4 bg-transparent" disabled>
-                  Plan Inferior
-                </Button>
-              </CardContent>
-            </Card>
-
-            <Card className="border-2 border-primary bg-primary/5">
-              <CardHeader>
-                <div className="flex items-center justify-between">
-                  <div>
-                    <CardTitle className="text-lg">Premium</CardTitle>
-                    <CardDescription>S/179.99/mes</CardDescription>
-                  </div>
-                  <Badge>Actual</Badge>
-                </div>
-              </CardHeader>
-              <CardContent>
-                <ul className="space-y-2 text-sm">
-                  <li>• Todo lo del plan Básico</li>
-                  <li>• 2 sesiones PT</li>
-                  <li>• Clases grupales</li>
-                  <li>• Consulta nutricional</li>
-                </ul>
-                <Button className="w-full mt-4" disabled>
-                  Plan Actual
-                </Button>
-              </CardContent>
-            </Card>
-
-            <Card className="border-2">
-              <CardHeader>
-                <CardTitle className="text-lg">VIP</CardTitle>
-                <CardDescription>S/299.99/mes</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <ul className="space-y-2 text-sm">
-                  <li>• Todo lo del plan Premium</li>
-                  <li>• PT ilimitado</li>
-                  <li>• Masajes</li>
-                  <li>• Reservas prioritarias</li>
-                </ul>
-                <Button className="w-full mt-4">Mejorar a VIP</Button>
-              </CardContent>
-            </Card>
-          </div>
-        </CardContent>
-      </Card>
+            </CardContent>
+        </Card>
     </div>
-  )
+  );
 }
