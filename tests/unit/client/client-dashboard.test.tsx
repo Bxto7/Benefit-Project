@@ -2,77 +2,100 @@
 
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { ClientDashboard } from '@/components/client/client-dashboard';
 
-// Import tolerante (default o nombrado)
-import * as Mod from '@/components/client/client-dashboard';
-const ClientDashboard = (Mod as any).default ?? (Mod as any).ClientDashboard;
+// --- CONFIGURACIÓN DEL MOCK ---
 
-// ⚠️ Silenciar SOLO el warning de Radix "Function components cannot be given refs..."
-const originalError = console.error;
+const mockUser = { id: 1, first_name: 'Test', email: 'test@example.com', role: 'client' };
+
+const mockMembership = { 
+  status: 'active', 
+  planName: 'Básico', 
+  price: 89.99, 
+  end_date: '2025-12-31', 
+  features: ['Acceso al gimnasio'] 
+};
+
+const mockPlans = [
+  { id: 1, name: 'Básico', price: 89.99, features: '["Acceso al gimnasio"]' }
+];
+
+let storage: { [key: string]: string };
+
 beforeAll(() => {
-  jest.spyOn(console, 'error').mockImplementation((...args: any[]) => {
-    const msg = String(args[0] ?? '');
-    if (
-      msg.includes('Function components cannot be given refs') &&
-      msg.includes('SlotClone')
-    ) {
-      return; // ignorar este warning conocido en tests
-    }
-    // pasar el resto de errores a la consola
-    (originalError as any)(...args);
+  Object.defineProperty(window, 'localStorage', {
+    value: {
+      getItem: jest.fn((key) => storage[key] || null),
+      setItem: jest.fn((key, value) => { storage[key] = value.toString(); }),
+      removeItem: jest.fn((key) => { delete storage[key]; }),
+      clear: jest.fn(() => { storage = {}; }),
+    },
+    writable: true,
   });
 });
-afterAll(() => {
-  (console.error as any).mockRestore?.();
+
+beforeEach(() => {
+  storage = {};
+  localStorage.setItem('user', JSON.stringify(mockUser));
+
+  // ✅ SOLUCIÓN: Simulación de fetch más específica
+  global.fetch = jest.fn().mockImplementation((url) => {
+    // Si la URL es para obtener la membresía del cliente...
+    if (url.toString().includes(`/api/client/membership/${mockUser.id}`)) {
+      return Promise.resolve({
+        ok: true,
+        json: () => Promise.resolve(mockMembership),
+      });
+    }
+    // Si la URL es para obtener la lista de planes...
+    if (url.toString().includes('/api/memberships')) {
+        return Promise.resolve({
+            ok: true,
+            json: () => Promise.resolve(mockPlans),
+        });
+    }
+    // Para cualquier otra llamada (si la hubiera)
+    return Promise.resolve({
+      ok: true,
+      json: () => Promise.resolve({}),
+    });
+  }) as jest.Mock;
 });
+
+afterEach(() => {
+  jest.restoreAllMocks();
+});
+
+
+// --- LOS TESTS ---
 
 describe('ClientDashboard', () => {
-  it('renderiza el layout principal (header + aside)', () => {
+  it('renderiza el layout principal (header + aside) para el usuario logueado', async () => {
     render(<ClientDashboard />);
-
-    // Header con botón Cerrar Sesión
-    expect(
-      screen.getByRole('button', { name: /cerrar sesi[oó]n/i })
-    ).toBeInTheDocument();
-
-    // Aside/nav presente
-    const nav =
-      screen.queryByRole('navigation') ??
-      screen.getByText(/portal del cliente|menu|tabs/i, { selector: 'nav,div,aside' });
-    expect(nav).toBeTruthy();
+    await screen.findByText(/Hola,/i);
+    expect(screen.getByText(mockUser.first_name)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /cerrar sesi[oó]n/i })).toBeInTheDocument();
   });
 
-  it('muestra alguna sección clave (membresía, clases o pagos)', () => {
+  it('muestra el dashboard de bienvenida por defecto cuando el usuario tiene membresía', async () => {
     render(<ClientDashboard />);
-
-    const hasMembership = screen.queryAllByText(/membres[ií]a|membership/i).length > 0;
-    const hasClasses    = screen.queryAllByText(/clases|classes/i).length > 0;
-    const hasPayments   = screen.queryAllByText(/pagos|payments/i).length > 0;
-
-    expect(hasMembership || hasClasses || hasPayments).toBe(true);
+    const welcomeMessage = await screen.findByRole('heading', { name: /¡Bienvenido, Test!/i });
+    expect(welcomeMessage).toBeInTheDocument();
   });
 
-  it('permite cambiar a la pestaña de reservas/clases (sin abrir diálogos)', async () => {
+  it('permite cambiar a la pestaña de "Mi Membresía"', async () => {
     render(<ClientDashboard />);
     const user = userEvent.setup();
 
-    // Elegimos específicamente el TAB para evitar DialogTriggers u otros botones con Slot
-    const reservasTab =
-      screen.queryByRole('tab', { name: /mis reservas|reservas|clases|bookings/i });
+    await screen.findByText(/Hola,/i);
+    
+    const membershipTab = screen.getByRole('tab', { name: /mi membresía/i });
+    await user.click(membershipTab);
 
-    if (!reservasTab) {
-      // si no hay tab, no fallamos la prueba de UX básica
-      expect(true).toBe(true);
-      return;
-    }
-
-    await user.click(reservasTab);
-
-    // Verificamos contenido propio de la pestaña de reservas (aceptamos varios textos posibles)
-    const panelVisible =
-      screen.queryAllByText(/reservas pr[oó]ximas|mis reservas|pr[oó]ximas clases/i).length > 0 ||
-      !!screen.queryByRole('tabpanel');
-
-    expect(panelVisible).toBe(true);
+    // Esperamos a que el componente "MyMembership" renderice su propio título
+    const membershipHeadings = await screen.findAllByRole('heading', { name: /mi membresía/i });
+    expect(membershipHeadings.length).toBeGreaterThan(0);
+    // Verificamos también que muestre el nombre del plan cargado desde la API simulada
+    expect(await screen.findByText(/plan básico/i)).toBeInTheDocument();
   });
 });

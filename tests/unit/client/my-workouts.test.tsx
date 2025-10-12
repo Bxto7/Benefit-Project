@@ -1,41 +1,45 @@
 /// <reference types="jest" />
 
 import { render, screen } from '@testing-library/react';
-
-// Import tolerante: acepta export default o export nombrado { MyWorkouts }
-import * as Mod from '@/components/client/my-workouts';
-const MyWorkouts = (Mod as any).default ?? (Mod as any).MyWorkouts;
+import userEvent from '@testing-library/user-event';
+import { MyWorkouts } from '@/components/client/my-workouts';
 
 describe('MyWorkouts', () => {
-it('renderiza encabezado o textos relacionados a entrenamientos/rutinas', () => {
-    render(<MyWorkouts />);
+  // Test 1: Verificar que el título principal se renderiza.
+  it('renderiza el encabezado principal "Mis Rutinas"', async () => {
+    render(<MyWorkouts userId={1} />);
+    
+    // Usamos `findByRole` para esperar a que el componente se renderice.
+    const heading = await screen.findByRole('heading', { name: /mis rutinas/i });
+    expect(heading).toBeInTheDocument();
+  });
 
-    const hasHeader =
-      // algún heading con estos textos
-        screen.queryAllByRole('heading', { name: /entrenamientos|rutinas|workouts|routine/i }).length > 0 ||
-      // o cualquier texto visible relacionado
-        screen.queryAllByText(/entrenamientos|rutinas|workouts|routine/i).length > 0;
+  // Test 2: Verificar que las rutinas de ejemplo se muestran en la pantalla.
+  it('muestra la lista de rutinas asignadas por defecto', async () => {
+    render(<MyWorkouts userId={1} />);
 
-    expect(hasHeader).toBe(true);
-});
+    // Verificamos que los nombres de las rutinas de ejemplo estén presentes.
+    expect(await screen.findByText(/Rutina de Pecho: Fuerza y Volumen/i)).toBeInTheDocument();
+    expect(await screen.findByText(/Rutina de Espalda: Grosor y Amplitud/i)).toBeInTheDocument();
+  });
 
-it('muestra al menos información típica de una rutina/ejercicio', () => {
-    render(<MyWorkouts />);
+  // Test 3: Simular un clic en una pestaña para ver las rutinas completadas.
+  it('permite cambiar a la pestaña de "Completadas" y muestra su contenido', async () => {
+    render(<MyWorkouts userId={1} />);
+    const user = userEvent.setup();
 
-    const hasAnyWorkoutInfo =
-        screen.queryAllByText(/series|repeticiones|duraci[oó]n|sets|reps|time|descanso|rest/i).length > 0 ||
-        screen.queryAllByRole('heading', { name: /rutina|routine|ejercicio|exercise/i }).length > 0 ||
-        screen.queryAllByText(/pecho|espalda|pierna|hombro|b[ií]ceps|tr[ií]ceps|full body/i).length > 0;
+    // Esperamos que el componente cargue buscando uno de los elementos iniciales.
+    await screen.findByText(/Rutina de Pecho: Fuerza y Volumen/i);
 
-    expect(hasAnyWorkoutInfo).toBe(true);
-});
+    // Hacemos clic en la pestaña "Completadas".
+    const completedTab = screen.getByRole('tab', { name: /completadas/i });
+    await user.click(completedTab);
 
-it('puede listar varias rutinas o bloques (cuando aplica)', () => {
-    render(<MyWorkouts />);
+    // Verificamos que el contenido de la pestaña "Completadas" sea visible.
+    const completedWorkout = await screen.findByText(/Entrenamiento Full Body/i);
+    expect(completedWorkout).toBeInTheDocument();
 
-    const blockHeadings =
-        screen.queryAllByRole('heading', { name: /calentamiento|warm[- ]?up|bloque|block|cool[- ]?down/i }).length;
-
-    expect(typeof blockHeadings).toBe('number');
-});
+    // También verificamos que una de las rutinas activas ya no esté visible.
+    expect(screen.queryByText(/Rutina de Pecho: Fuerza y Volumen/i)).not.toBeInTheDocument();
+  });
 });
