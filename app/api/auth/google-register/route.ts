@@ -1,4 +1,4 @@
-// File: app/api/auth/google-register/route.ts (AJUSTADO PARA CAMPOS NULL)
+// File: app/api/auth/google-register/route.ts
 
 import { type NextRequest, NextResponse } from "next/server";
 import { OAuth2Client } from 'google-auth-library'; 
@@ -13,7 +13,6 @@ const client = new OAuth2Client(GOOGLE_CLIENT_ID);
 
 /**
  * Función auxiliar para verificar el token y obtener los datos del usuario de Google
- * Nota: Google proporciona 'given_name', 'family_name' y a veces solo 'name'.
  */
 async function verifyGoogleToken(token: string) {
     if (!GOOGLE_CLIENT_ID) throw new Error("GOOGLE_CLIENT_ID no está configurado.");
@@ -27,7 +26,6 @@ async function verifyGoogleToken(token: string) {
         
         if (!payload || !payload.email) throw new Error("Token inválido o incompleto.");
 
-        // Intentamos obtener nombres separados. Si no están, usamos el campo 'name' y lo dividimos.
         let firstName = payload.given_name;
         let lastName = payload.family_name;
 
@@ -61,17 +59,14 @@ export async function POST(request: NextRequest) {
             return NextResponse.json({ message: "Token de Google inválido o expirado" }, { status: 401 });
         }
 
-        // <-- [NUEVO] 1. Inicializar la bandera de nuevo usuario
         let isNewUser = false;
 
-        // 2. Buscar al usuario en tu base de datos por email
+        // 🚨 ESTE ES EL PUNTO DONDE PROBABLEMENTE FALLA LA CONEXIÓN DB 🚨
         const users = (await executeQuery('SELECT id, first_name, last_name, email, role, status, profile_image FROM users WHERE email = ?', [googleUser.email])) as any[];
         let user: any = users[0];
 
         if (!user) {
-            // 3. REGISTRO NUEVO: Si no existe, créalo como 'client'
             
-            // Creamos un hash de contraseña placeholder para satisfacer el campo NOT NULL
             const temporaryHashedPassword = await bcrypt.hash(Math.random().toString(36), 10);
             
             const result = await executeQuery(
@@ -80,7 +75,6 @@ export async function POST(request: NextRequest) {
                 [googleUser.firstName, googleUser.lastName, googleUser.email, temporaryHashedPassword, googleUser.profileImage]
             );
             
-            // Simula el objeto de usuario recién creado
             const insertId = (result as any).insertId;
             user = { 
                 id: insertId, 
@@ -92,12 +86,10 @@ export async function POST(request: NextRequest) {
                 profile_image: googleUser.profileImage
             };
             
-            // <-- [CLAVE] La cuenta fue creada
             isNewUser = true;
             
-        } // ... (Si el usuario ya existe, isNewUser permanece en 'false' por defecto)
+        } 
 
-        // 4. Crear tu propio token JWT de sesión
         if (!JWT_SECRET) {
              return NextResponse.json({ message: "JWT_SECRET no configurado." }, { status: 500 });
         }
@@ -108,18 +100,23 @@ export async function POST(request: NextRequest) {
             { expiresIn: "24h" }
         );
 
-        // 5. Devolver respuesta
         const { password_hash, ...userWithoutPassword } = user;
 
         return NextResponse.json({
             message: "Login/Registro con Google exitoso",
             user: userWithoutPassword,
             token: appToken,
-            isNewUser: isNewUser, // <-- [CLAVE] Enviamos el estado al frontend
+            isNewUser: isNewUser, 
         });
 
     } catch (error) {
         console.error("Error en el backend de Google Auth:", error);
-        return NextResponse.json({ message: "Error interno del servidor durante la autenticación." }, { status: 500 });
+        return NextResponse.json(
+            { 
+                message: "Error interno del servidor durante la autenticación. Revise los detalles:", 
+                details: (error as Error).message
+            }, 
+            { status: 500 }
+        );
     }
 }
