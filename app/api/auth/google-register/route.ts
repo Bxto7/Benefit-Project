@@ -61,7 +61,6 @@ export async function POST(request: NextRequest) {
 
         let isNewUser = false;
 
-        // 🚨 ESTE ES EL PUNTO DONDE PROBABLEMENTE FALLA LA CONEXIÓN DB 🚨
         const users = (await executeQuery('SELECT id, first_name, last_name, email, role, status, profile_image FROM users WHERE email = ?', [googleUser.email])) as any[];
         let user: any = users[0];
 
@@ -113,7 +112,7 @@ export async function POST(request: NextRequest) {
         console.error("Error en el backend de Google Auth:", error);
         return NextResponse.json(
             { 
-                message: "Error interno del servidor durante la autenticación. Revise los detalles:", 
+                message: "Error interno del servidor durante la autenticación.", 
                 details: (error as Error).message
             }, 
             { status: 500 }
